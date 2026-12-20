@@ -1656,6 +1656,68 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertTrue(asr_mod._should_upload_asr_checkpoint(cur_comp_wer=89.9, remote_best_comp_wer=25.65, resumed_from_hf=False, fresh=True))
         self.assertTrue(asr_mod._should_upload_asr_checkpoint(cur_comp_wer=89.9, remote_best_comp_wer=None, resumed_from_hf=False, fresh=False))
 
+    def test_whisper_tpu_preserves_tied_weights_on_move_ema_and_save(self) -> None:
+        asr_path = REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py"
+        asr_mod = load_script_module(asr_path, "shobdo_test_asr_tpu_tie")
+        asr_src = asr_path.read_text(encoding="utf-8")
+
+        calls: list[str] = []
+
+        class _FakeTensor:
+            def __init__(self, name: str, ptr: int) -> None:
+                self.name = name
+                self._ptr = ptr
+                self.shape = (4, 2)
+                self.dtype = "bf16"
+
+            def data_ptr(self) -> int:
+                return self._ptr
+
+            def detach(self) -> "_FakeTensor":
+                return self
+
+            def cpu(self) -> "_FakeTensor":
+                return _FakeTensor(f"{self.name}_cpu", self._ptr)
+
+            def contiguous(self) -> "_FakeTensor":
+                return self
+
+        saved: dict[str, Any] = {}
+
+        class _FakeBase:
+            def tie_weights(self) -> None:
+                calls.append("base")
+
+        class _FakeWhisper:
+            config = types.SimpleNamespace(tie_word_embeddings=True)
+            base_model = _FakeBase()
+
+            def tie_weights(self) -> None:
+                calls.append("model")
+
+            def state_dict(self) -> dict[str, _FakeTensor]:
+                return {
+                    "model.decoder.embed_tokens.weight": _FakeTensor("embed", 101),
+                    "proj_out.weight": _FakeTensor("proj", 202),
+                    "other.weight": _FakeTensor("other", 303),
+                }
+
+            def save_pretrained(self, d: Path, state_dict: dict[str, Any] | None = None) -> None:
+                saved["sd"] = state_dict
+                (Path(d) / "model.safetensors").write_text("ok", encoding="utf-8")
+
+        class _FakeProc:
+            def save_pretrained(self, d: Path) -> None:
+                (Path(d) / "tokenizer_config.json").write_text("ok", encoding="utf-8")
+
+        with mock.patch.object(asr_mod, "_sync_device", return_value=None):
+            with tempfile.TemporaryDirectory() as tmp:
+                asr_mod._save_model_safely(_FakeWhisper(), _FakeProc(), Path(tmp) / "latest", "tpu", None)
+
+        self.assertEqual(calls, ["model", "base"])
+        self.assertIs(saved["sd"]["proj_out.weight"], saved["sd"]["model.decoder.embed_tokens.weight"])
+        self.assertGreaterEqual(asr_src.count("_ensure_tied_weights(model)"), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

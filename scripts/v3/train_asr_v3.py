@@ -1624,13 +1624,50 @@ def _should_upload_asr_checkpoint(
     return float(cur_comp_wer) < float(remote_best_comp_wer)
 
 
+def _ensure_tied_weights(model: Any) -> None:
+    """Re-tie shared embeddings and LM head after device/dtype moves or EMA swaps (torch_tpu breaks sharing on .to())."""
+    tie_fn = getattr(model, "tie_weights", None)
+    if callable(tie_fn):
+        tie_fn()
+    base_m = getattr(model, "base_model", None)
+    if base_m is not None:
+        base_tie = getattr(base_m, "tie_weights", None)
+        if callable(base_tie):
+            base_tie()
+
+
 def _save_model_safely(model: Any, processor: Any, save_dir: Path, backend: str, torch_mod: Any) -> None:
     shutil.rmtree(save_dir, ignore_errors=True)
     save_dir.mkdir(parents=True, exist_ok=True)
     if backend == "tpu":
         _sync_device(torch_mod, backend)
+        _ensure_tied_weights(model)
         try:
-            cpu_sd = {k: v.detach().cpu().contiguous() for k, v in model.state_dict().items()}
+            seen_cpu: dict[tuple[Any, tuple[int, ...], str], Any] = {}
+            cpu_sd: dict[str, Any] = {}
+            for k, v in model.state_dict().items():
+                key_t = None
+                if hasattr(v, "data_ptr") and hasattr(v, "shape") and hasattr(v, "dtype"):
+                    try:
+                        ptr = v.data_ptr()
+                        if ptr:
+                            key_t = (ptr, tuple(int(d) for d in v.shape), str(v.dtype))
+                    except Exception:
+                        key_t = None
+                if key_t is not None and key_t in seen_cpu:
+                    cpu_sd[k] = seen_cpu[key_t]
+                else:
+                    t_cpu = v.detach().cpu().contiguous()
+                    if key_t is not None:
+                        seen_cpu[key_t] = t_cpu
+                    cpu_sd[k] = t_cpu
+            if (
+                not hasattr(model, "peft_config")
+                and getattr(getattr(model, "config", None), "tie_word_embeddings", True)
+                and "model.decoder.embed_tokens.weight" in cpu_sd
+                and "proj_out.weight" in cpu_sd
+            ):
+                cpu_sd["proj_out.weight"] = cpu_sd["model.decoder.embed_tokens.weight"]
             model.save_pretrained(save_dir, state_dict=cpu_sd)
         except TypeError:
             model.save_pretrained(save_dir)
@@ -2228,6 +2265,7 @@ def main() -> int:
         for p_ in model.parameters():
             if p_.requires_grad and p_.dtype != torch.bfloat16:
                 p_.data = p_.data.to(torch.bfloat16)
+    _ensure_tied_weights(model)
     if use_grad_ckpt:
         model.enable_input_require_grads()
         # Whisper encoder starts at frozen conv1/conv2; force requires_grad into transformer blocks for gradient checkpointing
@@ -2683,6 +2721,7 @@ def main() -> int:
                             for nm, p_ in model.named_parameters():
                                 if nm in ema_shadow:
                                     p_.data.copy_(ema_shadow[nm].to(device=p_.device, dtype=p_.dtype))
+                        _ensure_tied_weights(model)
                         ev_ema = evaluate_model(
                             model,
                             processor,
@@ -2704,6 +2743,7 @@ def main() -> int:
                                 for nm, p_ in model.named_parameters():
                                     if nm in raw_backup:
                                         p_.data.copy_(raw_backup[nm].to(device=p_.device, dtype=p_.dtype))
+                            _ensure_tied_weights(model)
                             raw_backup = None
                     elif ema_shadow is not None:
                         reason = f"step={step} < 400 warmup" if step < 400 else f"raw_eval={raw_eval_s:.0f}s > 1500s final headroom"
