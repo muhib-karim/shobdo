@@ -1888,6 +1888,64 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertIs(out_emb.original_module.weight, in_emb.original_module.weight)
         self.assertIs(out_emb.modules_to_save["default"].weight, in_emb.modules_to_save["default"].weight)
 
+    def test_whisper_model_dropout_resets_resumed_full_ft_and_live_modules(self) -> None:
+        asr_path = REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py"
+        asr_mod = load_script_module(asr_path, "shobdo_test_asr_dropout_reset")
+        asr_src = asr_path.read_text(encoding="utf-8")
+
+        self.assertEqual(
+            asr_mod._effective_model_dropout(0.08, resumed_step=9600, full_finetune=True),
+            {"dropout": 0.0, "attention_dropout": 0.0, "activation_dropout": 0.0},
+        )
+        self.assertEqual(
+            asr_mod._effective_model_dropout(0.10, resumed_step=0, full_finetune=True),
+            {"dropout": 0.05, "attention_dropout": 0.0, "activation_dropout": 0.0},
+        )
+        self.assertEqual(
+            asr_mod._effective_model_dropout(0.0, resumed_step=0, full_finetune=False),
+            {"dropout": 0.0, "attention_dropout": 0.0, "activation_dropout": 0.0},
+        )
+
+        class WhisperEncoderLayer:
+            def __init__(self) -> None:
+                self.dropout = 0.08
+                self.activation_dropout = 0.08
+
+        class WhisperSdpaAttention:
+            def __init__(self) -> None:
+                self.dropout = 0.08
+
+        class LoraDropout:
+            def __init__(self) -> None:
+                self.p = 0.05
+
+        enc_layer = WhisperEncoderLayer()
+        attn_layer = WhisperSdpaAttention()
+        lora_drop = LoraDropout()
+
+        class _FakeWhisper:
+            def __init__(self) -> None:
+                self.config = types.SimpleNamespace(dropout=0.08, attention_dropout=0.08, activation_dropout=0.08)
+
+            def modules(self) -> list[Any]:
+                return [self, enc_layer, attn_layer, lora_drop]
+
+        m = _FakeWhisper()
+        updated = asr_mod._apply_model_dropout(m, dropout=0.0, attention_dropout=0.0, activation_dropout=0.0)
+        self.assertEqual(updated, 3)
+        self.assertEqual((m.config.dropout, m.config.attention_dropout, m.config.activation_dropout), (0.0, 0.0, 0.0))
+        self.assertEqual((enc_layer.dropout, enc_layer.activation_dropout, attn_layer.dropout), (0.0, 0.0, 0.0))
+        self.assertEqual(lora_drop.p, 0.05)
+
+        updated2 = asr_mod._apply_model_dropout(m, dropout=0.05, attention_dropout=0.0, activation_dropout=0.0)
+        self.assertEqual(updated2, 3)
+        self.assertEqual(enc_layer.dropout, 0.05)
+        self.assertEqual(attn_layer.dropout, 0.0)
+        self.assertEqual(enc_layer.activation_dropout, 0.0)
+        self.assertEqual(lora_drop.p, 0.05)
+        self.assertIn("_effective_model_dropout(", asr_src)
+        self.assertIn("_apply_model_dropout(", asr_src)
+
 
 if __name__ == "__main__":
     unittest.main()

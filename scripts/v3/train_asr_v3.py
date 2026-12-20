@@ -1745,6 +1745,61 @@ def _should_use_cuda_amp(*, backend: str, use_bf16: bool, full_finetune: bool) -
     return bool(use_bf16 or not full_finetune)
 
 
+def _effective_model_dropout(
+    requested_dropout: float,
+    *,
+    resumed_step: int,
+    full_finetune: bool,
+) -> dict[str, float]:
+    """Return safe Whisper dropout rates without shocking converged full-FT resumes or enabling attn/act dropout."""
+    req = min(0.3, max(0.0, float(requested_dropout)))
+    if full_finetune and int(resumed_step) >= 1000:
+        return {"dropout": 0.0, "attention_dropout": 0.0, "activation_dropout": 0.0}
+    return {"dropout": min(0.05, req), "attention_dropout": 0.0, "activation_dropout": 0.0}
+
+
+def _apply_model_dropout(
+    model: Any,
+    *,
+    dropout: float,
+    attention_dropout: float = 0.0,
+    activation_dropout: float = 0.0,
+) -> int:
+    """Sync Whisper config and live float dropout attributes without touching PEFT nn.Dropout/lora_dropout."""
+    base_m = getattr(model, "base_model", None)
+    inner = getattr(base_m, "model", None) if base_m is not None else None
+    for cfg_obj in (
+        getattr(model, "config", None),
+        getattr(base_m, "config", None),
+        getattr(inner, "config", None),
+    ):
+        if cfg_obj is not None:
+            if hasattr(cfg_obj, "dropout"):
+                setattr(cfg_obj, "dropout", float(dropout))
+            if hasattr(cfg_obj, "attention_dropout"):
+                setattr(cfg_obj, "attention_dropout", float(attention_dropout))
+            if hasattr(cfg_obj, "activation_dropout"):
+                setattr(cfg_obj, "activation_dropout", float(activation_dropout))
+    updated = 0
+    mods_fn = getattr(model, "modules", None)
+    if callable(mods_fn):
+        for mod in mods_fn():
+            is_attn = "attention" in type(mod).__name__.lower()
+            cur_drop = getattr(mod, "dropout", None)
+            if isinstance(cur_drop, float):
+                setattr(mod, "dropout", float(attention_dropout if is_attn else dropout))
+                updated += 1
+            cur_attn = getattr(mod, "attention_dropout", None)
+            if isinstance(cur_attn, float):
+                setattr(mod, "attention_dropout", float(attention_dropout))
+                updated += 1
+            cur_act = getattr(mod, "activation_dropout", None)
+            if isinstance(cur_act, float):
+                setattr(mod, "activation_dropout", float(activation_dropout))
+                updated += 1
+    return updated
+
+
 def _configure_backend_precision(torch_mod: Any, backend: str) -> None:
     """Configure matmul/backend precision safely for TPU (medium) vs CUDA (high/TF32)."""
     try:
@@ -2326,14 +2381,18 @@ def main() -> int:
             lcfg = LoraConfig(**lcfg_kw)
             model = get_peft_model(base, lcfg)
 
-    if float(args.model_dropout) > 0.0:
-        d_val = min(0.3, max(0.0, float(args.model_dropout)))
-        for cfg_obj in (getattr(model, "config", None), getattr(getattr(model, "base_model", None), "config", None)):
-            if cfg_obj is not None:
-                for attr in ("dropout", "attention_dropout", "activation_dropout"):
-                    if hasattr(cfg_obj, attr):
-                        setattr(cfg_obj, attr, d_val)
-        print(f"[asr-v3] Applied model dropout={d_val:.3f}", flush=True)
+    eff_drop = _effective_model_dropout(
+        float(args.model_dropout),
+        resumed_step=resumed_step,
+        full_finetune=bool(args.full_finetune),
+    )
+    n_drop_mods = _apply_model_dropout(model, **eff_drop)
+    print(
+        f"[asr-v3] Applied model dropout={eff_drop['dropout']:.3f} "
+        f"attn={eff_drop['attention_dropout']:.3f} act={eff_drop['activation_dropout']:.3f} "
+        f"(requested={float(args.model_dropout):.3f}, updated_attrs={n_drop_mods})",
+        flush=True,
+    )
 
     model.to(device)
     if is_tpu and args.full_finetune:
