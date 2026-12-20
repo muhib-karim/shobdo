@@ -2078,15 +2078,16 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
 
     def test_launcher_expands_high_tier_gpu_high_mem_shapes(self) -> None:
         launch_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_hm_expand")
-        self.assertEqual(launch_mod._tier_flags("H100-HM"), (["--gpu", "H100", "--high-mem"], 75))
-        self.assertEqual(launch_mod._tier_flags("A100-HM"), (["--gpu", "A100", "--high-mem"], 75))
-        self.assertEqual(launch_mod._tier_flags("G4-HM"), (["--gpu", "G4", "--high-mem"], 75))
-        self.assertEqual(launch_mod._tier_flags("H100"), (["--gpu", "H100"], 60))
-        self.assertEqual(launch_mod._tier_flags("A100"), (["--gpu", "A100"], 60))
-        self.assertEqual(launch_mod._tier_flags("G4"), (["--gpu", "G4"], 60))
+        self.assertEqual(launch_mod._tier_flags("H100-HM"), (["--gpu", "H100", "--high-mem"], 150))
+        self.assertEqual(launch_mod._tier_flags("A100-HM"), (["--gpu", "A100", "--high-mem"], 150))
+        self.assertEqual(launch_mod._tier_flags("G4-HM"), (["--gpu", "G4", "--high-mem"], 150))
+        self.assertEqual(launch_mod._tier_flags("H100"), (["--gpu", "H100"], 150))
+        self.assertEqual(launch_mod._tier_flags("A100"), (["--gpu", "A100"], 150))
+        self.assertEqual(launch_mod._tier_flags("G4"), (["--gpu", "G4"], 150))
+        self.assertEqual(launch_mod._tier_flags("L4"), (["--gpu", "L4"], 150))
         self.assertEqual(
-            launch_mod._expand_tier_list("H100,A100,G4,L4,T4-HM,T4"),
-            ["H100-HM", "H100", "A100-HM", "A100", "G4-HM", "G4", "L4", "T4-HM", "T4"],
+            launch_mod._expand_tier_list("H100,G4,A100,L4,T4-HM,T4"),
+            ["H100", "G4", "A100", "A100-HM", "L4", "T4-HM", "T4"],
         )
         self.assertEqual(launch_mod._expand_tier_list("V6E1,V5E1"), ["V6E1", "V5E1"])
 

@@ -158,12 +158,14 @@ def _tier_flags(tier: str) -> tuple[list[str], int]:
         return ["--high-mem"], 45
     if t == "CPU":
         return [], 45
-    if t in ("T4-HM", "G4-HM", "A100-HM", "H100-HM"):
-        return ["--gpu", t[:-3], "--high-mem"], 75
-    if t in ("T4", "L4"):
-        return ["--gpu", t], 45
-    if t in ("G4", "A100", "H100"):
-        return ["--gpu", t], 60
+    if t == "T4-HM":
+        return ["--gpu", "T4", "--high-mem"], 75
+    if t in ("G4-HM", "A100-HM", "H100-HM"):
+        return ["--gpu", t[:-3], "--high-mem"], 150
+    if t == "T4":
+        return ["--gpu", "T4"], 45
+    if t in ("L4", "G4", "A100", "H100"):
+        return ["--gpu", t], 150
     if t == "V5E1":
         return ["--tpu", "v5e1"], 300
     if t == "V6E1":
@@ -172,14 +174,14 @@ def _tier_flags(tier: str) -> tuple[list[str], int]:
 
 
 def _expand_tier_list(tiers_csv: str) -> list[str]:
-    """Expand H100/G4/A100 to probe --high-mem before standard shape while deduplicating."""
+    """Expand A100 to probe standard and --high-mem shapes while omitting invalid H100-HM/G4-HM."""
     raw = [t.strip() for t in str(tiers_csv or "").split(",") if t.strip()]
     present = {t.upper() for t in raw}
     out: list[str] = []
     seen: set[str] = set()
     for item in raw:
         u = item.upper()
-        candidates = [f"{u}-HM", u] if (u in ("H100", "G4", "A100") and f"{u}-HM" not in present) else [item]
+        candidates = [u, f"{u}-HM"] if (u == "A100" and "A100-HM" not in present) else [item]
         for cand in candidates:
             cu = cand.upper()
             if cu not in seen:
@@ -200,10 +202,15 @@ def _tier_variant(tier: str) -> str:
 def _tier_alloc_env(env: dict[str, str], tier: str, timeout_s: int) -> dict[str, str]:
     """Configure per-tier Colab CLI request timeouts and POST reconciliation retries."""
     tier_env = dict(env)
+    t = tier.strip().upper()
     if _tier_variant(tier) == "TPU":
         tier_env["COLAB_CLI_REQUEST_TIMEOUT"] = "105"
         tier_env["COLAB_CLI_ASSIGN_RETRIES"] = "2"
         tier_env["COLAB_CLI_RETRY_BACKOFF"] = "15"
+    elif t in ("H100", "G4", "A100", "A100-HM", "L4") and int(timeout_s) >= 90:
+        tier_env["COLAB_CLI_REQUEST_TIMEOUT"] = "65"
+        tier_env["COLAB_CLI_ASSIGN_RETRIES"] = "1"
+        tier_env["COLAB_CLI_RETRY_BACKOFF"] = "10"
     else:
         tier_env["COLAB_CLI_REQUEST_TIMEOUT"] = str(max(55, int(timeout_s) - 15))
         tier_env["COLAB_CLI_ASSIGN_RETRIES"] = "0"
