@@ -1595,7 +1595,7 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         )
         self.assertEqual(q[-1]["_alloc_retries"], 61)
         self.assertAlmostEqual(bo_high["muhib"], 100.0 + ar_mod.ALLOC_BACKOFF_S * 10)
-        self.assertIn('tiers_override=("V5E1,V6E1" if adopted_lane == "tpu" else None)', ar_src)
+        self.assertIn('tiers_override=("V6E1,V5E1" if adopted_lane == "tpu" else None)', ar_src)
         self.assertIn("if is_412_cap and not is_cpu_job and acct_active_live >= 2:", ar_src)
         self.assertIn('state["experiments_launched"] = max(0, int(state["experiments_launched"]) - 1)', ar_src)
 
@@ -2075,6 +2075,35 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
             self.assertEqual(args[args.index("--corpus-repo") + 1], "muhib-karim/shobdo-v3-asr-corpus")
             self.assertEqual(args[args.index("--ema-decay") + 1], "0.999")
             self.assertEqual(args[args.index("--chunk-eval-sec") + 1], "29.0")
+
+    def test_launcher_expands_high_tier_gpu_high_mem_shapes(self) -> None:
+        launch_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_hm_expand")
+        self.assertEqual(launch_mod._tier_flags("H100-HM"), (["--gpu", "H100", "--high-mem"], 75))
+        self.assertEqual(launch_mod._tier_flags("A100-HM"), (["--gpu", "A100", "--high-mem"], 75))
+        self.assertEqual(launch_mod._tier_flags("G4-HM"), (["--gpu", "G4", "--high-mem"], 75))
+        self.assertEqual(launch_mod._tier_flags("H100"), (["--gpu", "H100"], 60))
+        self.assertEqual(launch_mod._tier_flags("A100"), (["--gpu", "A100"], 60))
+        self.assertEqual(launch_mod._tier_flags("G4"), (["--gpu", "G4"], 60))
+        self.assertEqual(
+            launch_mod._expand_tier_list("H100,A100,G4,L4,T4-HM,T4"),
+            ["H100-HM", "H100", "A100-HM", "A100", "G4-HM", "G4", "L4", "T4-HM", "T4"],
+        )
+        self.assertEqual(launch_mod._expand_tier_list("V6E1,V5E1"), ["V6E1", "V5E1"])
+
+    def test_detect_hw_from_log_distinguishes_v6e1_and_v5e1_tpu(self) -> None:
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_tpu_hw")
+        with tempfile.TemporaryDirectory() as tmp:
+            p6 = Path(tmp) / "v6.log"
+            p6.write_text("[v3-launch] TPU: v6e-1 | torch_tpu=True | PJRT_DEVICE=TPU\n", encoding="utf-8")
+            self.assertEqual(ar._detect_hw_from_log(p6), "V6E1")
+            p5 = Path(tmp) / "v5.log"
+            p5.write_text("[v3-launch] TPU: v5e-1 | torch_tpu=True | PJRT_DEVICE=TPU\n", encoding="utf-8")
+            self.assertEqual(ar._detect_hw_from_log(p5), "V5E1")
+        spec = {"tiers": "H100-HM,H100,A100-HM,A100,G4-HM,G4,L4,T4-HM,T4"}
+        self.assertEqual(
+            ar._effective_tiers(spec, "muhib", {"muhib": 500.0}, 100.0),
+            "L4,T4-HM,T4",
+        )
 
 
 if __name__ == "__main__":

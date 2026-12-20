@@ -1487,7 +1487,13 @@ def _detect_hw_from_log(log_path: Path) -> str | None:
         return m_gpu[-1].strip()
     if re.search(r"\[v3-launch\]\s*CPU:", snippet):
         return "CPU"
-    if re.search(r"\[v3-launch\]\s*TPU:", snippet):
+    m_tpu = re.search(r"\[v3-launch\]\s*TPU:\s*([^|\n]+)", snippet)
+    if m_tpu:
+        t_low = m_tpu.group(1).strip().lower()
+        if "v6e" in t_low:
+            return "V6E1"
+        if "v5e" in t_low:
+            return "V5E1"
         return "TPU"
     return None
 
@@ -1562,7 +1568,7 @@ def _effective_tiers(
     raw = str(spec.get("tiers") or "H100,A100,G4,L4,T4-HM,T4")
     tiers = [t.strip() for t in raw.split(",") if t.strip()]
     if now_mono < dead_high_tiers_until.get(account, 0.0):
-        tiers = [t for t in tiers if t not in {"H100", "A100", "G4"}]
+        tiers = [t for t in tiers if t not in {"H100", "H100-HM", "A100", "A100-HM", "G4", "G4-HM"}]
     return ",".join(tiers) if tiers else "L4,T4-HM,T4"
 
 
@@ -2121,6 +2127,7 @@ def main(argv: list[str] | None = None) -> int:
     cpu_backoff_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
     tpu_backoff_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
     dead_high_tiers_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
+    dead_v6e1_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
     state: dict[str, Any] = {
         "started_at": _now_utc(),
         "pid": os.getpid(),
@@ -2213,7 +2220,7 @@ def main(argv: list[str] | None = None) -> int:
                     poll_interval=poll_interval,
                     attach_existing=True,
                     keep_warm=keep_warm_flag,
-                    tiers_override=("V5E1,V6E1" if adopted_lane == "tpu" else None),
+                    tiers_override=("V6E1,V5E1" if adopted_lane == "tpu" else None),
                 )
                 active_jobs[spec["exp_id"]] = {
                     "spec": spec,
@@ -2305,6 +2312,24 @@ def main(argv: list[str] | None = None) -> int:
                 now_mono = time.monotonic()
                 is_cpu_job = _prefers_cpu_tier(spec) or str(info.get("lane") or "") == "cpu"
                 is_tpu_job = str(info.get("lane") or "") == "tpu" or _is_tpu_label(str(gpu_used))
+                if is_tpu_job:
+                    log_head = ""
+                    try:
+                        with info["log_path"].open("rb") as lfh:
+                            log_head = lfh.read(8192).decode("utf-8", errors="replace")
+                    except Exception:
+                        pass
+                    log_ht = log_head + "\n" + log_tail
+                    if (
+                        "V6E1=503" in log_ht
+                        or re.search(
+                            r"Tier\s+V6E1\s+unavailable[^\n]*(?:503|502|504|Service Unavailable|Internal Server Error)",
+                            log_ht,
+                            flags=re.I,
+                        )
+                        or re.search(r"HTTP\s+(?:502|503|504)\s+while\s+allocating\s+v6e1", log_ht, flags=re.I)
+                    ):
+                        dead_v6e1_until[acct] = now_mono + DEAD_TIER_TTL_S
                 if _is_alloc_failure(rc, log_tail, None):
                     target_backoff = cpu_backoff_until if is_cpu_job else (tpu_backoff_until if is_tpu_job else backoff_until)
                     acct_has_active_gpu = (not is_cpu_job and not is_tpu_job) and any(
@@ -2401,12 +2426,19 @@ def main(argv: list[str] | None = None) -> int:
                     and bool(info.get("keep_warm", True))
                 )
                 if can_warm_base and _is_tpu_label(str(gpu_used)):
-                    warm_tpu_sessions.setdefault(acct, []).append({
-                        "session": sess,
-                        "gpu": gpu_used,
-                        "freed_mono": now_mono,
-                    })
-                    print(f"[autoresearch-v3] Parked warm TPU VM {acct}/{sess} (hw={gpu_used})", flush=True)
+                    if "V6E" in str(gpu_used).upper() or now_mono < dead_v6e1_until.get(acct, 0.0):
+                        warm_tpu_sessions.setdefault(acct, []).append({
+                            "session": sess,
+                            "gpu": gpu_used,
+                            "freed_mono": now_mono,
+                        })
+                        print(f"[autoresearch-v3] Parked warm TPU VM {acct}/{sess} (hw={gpu_used})", flush=True)
+                    else:
+                        _stop_session_safe(acct, sess)
+                        print(
+                            f"[autoresearch-v3] Released older TPU VM {acct}/{sess} (hw={gpu_used}) to upgrade to V6E1",
+                            flush=True,
+                        )
                 elif can_warm_base and _is_high_tier_gpu(str(gpu_used)):
                     warm_sessions.setdefault(acct, []).append({
                         "session": sess,
@@ -2708,7 +2740,7 @@ def main(argv: list[str] | None = None) -> int:
                             if warm
                             else _allocate_unique_session_name(tpu_sess, acct, active_jobs, warm_sessions, warm_tpu_sessions)
                         )
-                        tiers_ov = "V5E1,V6E1"
+                        tiers_ov = "V5E1" if now_disp < dead_v6e1_until.get(acct, 0.0) else "V6E1,V5E1"
                         keep_warm_flag = bool(spec.get("keep_warm", True))
                     elif lane == "cpu":
                         warm = None

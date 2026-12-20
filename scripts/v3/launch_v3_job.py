@@ -158,15 +158,34 @@ def _tier_flags(tier: str) -> tuple[list[str], int]:
         return ["--high-mem"], 45
     if t == "CPU":
         return [], 45
-    if t == "T4-HM":
-        return ["--gpu", "T4", "--high-mem"], 75
-    if t in ("T4", "L4", "G4", "A100", "H100"):
+    if t in ("T4-HM", "G4-HM", "A100-HM", "H100-HM"):
+        return ["--gpu", t[:-3], "--high-mem"], 75
+    if t in ("T4", "L4"):
         return ["--gpu", t], 45
+    if t in ("G4", "A100", "H100"):
+        return ["--gpu", t], 60
     if t == "V5E1":
         return ["--tpu", "v5e1"], 300
     if t == "V6E1":
         return ["--tpu", "v6e1"], 240
     raise ValueError(f"Unsupported tier: {tier!r}")
+
+
+def _expand_tier_list(tiers_csv: str) -> list[str]:
+    """Expand H100/G4/A100 to probe --high-mem before standard shape while deduplicating."""
+    raw = [t.strip() for t in str(tiers_csv or "").split(",") if t.strip()]
+    present = {t.upper() for t in raw}
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        u = item.upper()
+        candidates = [f"{u}-HM", u] if (u in ("H100", "G4", "A100") and f"{u}-HM" not in present) else [item]
+        for cand in candidates:
+            cu = cand.upper()
+            if cu not in seen:
+                seen.add(cu)
+                out.append(cand)
+    return out
 
 
 def _tier_variant(tier: str) -> str:
@@ -500,7 +519,7 @@ def main() -> int:
     try:
         if allocated_tier is None:
             alloc_summary: list[str] = []
-            for tier in [t.strip() for t in args.tiers.split(",") if t.strip()]:
+            for tier in _expand_tier_list(args.tiers):
                 flags, tmo = _tier_flags(tier)
                 before_eps = _list_account_endpoints(args.account, env, variant=_tier_variant(tier))
                 tier_env = _tier_alloc_env(env, tier, tmo)
