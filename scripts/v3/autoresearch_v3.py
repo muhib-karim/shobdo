@@ -2060,7 +2060,7 @@ def _allocate_unique_session_name(
 def _queue_priority_key(spec: dict[str, Any]) -> int:
     """Prioritize exports/infra, then Wave-5/4 WER crushers, then remaining V4/soup, then legacy V3."""
     eid = str(spec.get("exp_id") or "")
-    if eid.startswith(("V3-EXP-", "V4-CORPUS-", "V4-KENLM-")):
+    if eid.startswith(("V3-EXP-", "V4-CORPUS-", "V4-KENLM-", "V5-ENS-")):
         return 0
     if eid.startswith((
         "V5-",

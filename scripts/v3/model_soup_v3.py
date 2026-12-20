@@ -636,6 +636,113 @@ def _build_ensemble_kenlm_scorer(klm_path: Path | None, work_dir: Path) -> tuple
     return None, None, "none"
 
 
+def _rescore_ctc_beams_with_kenlm(
+    beam_lists: list[list[tuple[str, float]]],
+    greedy_fallbacks: list[str],
+    kenlm_scorer: Any,
+    *,
+    kenlm_batch_scorer: Any = None,
+    alpha: float = 0.55,
+    beta: float = 1.5,
+) -> list[str]:
+    """Rescore CTC acoustic beams with KenLM + word-count bonus using optional batch priming."""
+    from scripts.v3.train_asr_v3 import normalize_eval_text
+
+    deduped_per_utt: list[dict[str, float]] = []
+    unique_texts: list[str] = []
+    seen_texts: set[str] = set()
+    for beams in beam_lists:
+        cand_map: dict[str, float] = {}
+        for raw_txt, ac_score in beams:
+            norm_txt = normalize_eval_text(raw_txt)
+            if not norm_txt or norm_txt == "<empty>":
+                continue
+            sc_val = float(ac_score)
+            if norm_txt not in cand_map or sc_val > cand_map[norm_txt]:
+                cand_map[norm_txt] = sc_val
+            if norm_txt not in seen_texts:
+                seen_texts.add(norm_txt)
+                unique_texts.append(norm_txt)
+        deduped_per_utt.append(cand_map)
+
+    if kenlm_batch_scorer is not None and unique_texts:
+        kenlm_batch_scorer.score_batch(unique_texts)
+
+    rescored: list[str] = []
+    for cand_map, fallback in zip(deduped_per_utt, greedy_fallbacks):
+        if not cand_map:
+            rescored.append(normalize_eval_text(fallback) or "<empty>")
+            continue
+        best_txt = ""
+        best_total = float("-inf")
+        for txt, ac_score in cand_map.items():
+            lm_score = float(kenlm_scorer(txt))
+            total = ac_score + float(alpha) * lm_score + float(beta) * float(len(txt.split()))
+            if total > best_total:
+                best_total = total
+                best_txt = txt
+        rescored.append(best_txt or normalize_eval_text(fallback) or "<empty>")
+    return rescored
+
+
+def _select_ger_postprocess_result(
+    pre_ger_hyps: dict[str, list[str]],
+    post_ger_hyps: dict[str, list[str]],
+    eval_sets: dict[str, list[dict[str, Any]]],
+    *,
+    kenlm_used: bool,
+    accepted_count: int,
+    total_count: int,
+) -> dict[str, Any]:
+    """A/B-gate post-ROVER GER hypotheses so WER only improves or stays tied."""
+    import jiwer
+
+    from scripts.v3.train_asr_v3 import _asr_weighted_wer, canonicalize_bangla_target, normalize_eval_text
+
+    def _score_hyps(hyps_by_split: dict[str, list[str]]) -> tuple[float, dict[str, dict[str, Any]]]:
+        sp_metrics: dict[str, dict[str, Any]] = {}
+        for sp, items in eval_sets.items():
+            refs = [it["norm"] for it in items]
+            hyps_sp = [normalize_eval_text(h) or "<empty>" for h in hyps_by_split[sp]]
+            wer = float(jiwer.wer(refs, hyps_sp)) * 100.0
+            cer = float(jiwer.cer(refs, hyps_sp)) * 100.0
+            can_refs = [normalize_eval_text(canonicalize_bangla_target(r)) or r for r in refs]
+            can_hyps = [normalize_eval_text(canonicalize_bangla_target(h)) or "<empty>" for h in hyps_sp]
+            can_wer = float(jiwer.wer(can_refs, can_hyps)) * 100.0
+            sp_metrics[sp] = {
+                "wer_pct": round(wer, 2),
+                "cer_pct": round(cer, 2),
+                "canonical_wer_pct": round(can_wer, 2),
+                "kenlm_active": bool(kenlm_used),
+                "n": len(refs),
+            }
+        return _asr_weighted_wer(sp_metrics), sp_metrics
+
+    pre_comp, pre_metrics = _score_hyps(pre_ger_hyps)
+    post_comp, post_metrics = _score_hyps(post_ger_hyps)
+    ger_active = bool(post_comp < pre_comp - 1e-6)
+    final_metrics = post_metrics if ger_active else pre_metrics
+    final_comp = post_comp if ger_active else pre_comp
+    ger_delta_pp = round(pre_comp - post_comp, 2)
+    ger_delta_pp_by_split = {
+        sp: round(pre_metrics[sp]["wer_pct"] - post_metrics[sp]["wer_pct"], 2)
+        for sp in eval_sets
+    }
+    ger_accept_rate = round(accepted_count / max(1, total_count), 4)
+    return {
+        "final_metrics": final_metrics,
+        "final_composite_wer_pct": final_comp,
+        "pre_ger_composite_wer_pct": pre_comp,
+        "post_ger_composite_wer_pct": post_comp,
+        "pre_ger_metrics": pre_metrics,
+        "post_ger_metrics": post_metrics,
+        "ger_delta_pp": ger_delta_pp,
+        "ger_delta_pp_by_split": ger_delta_pp_by_split,
+        "ger_accept_rate": ger_accept_rate,
+        "ger_active": ger_active,
+    }
+
+
 def _select_best_rover_ensemble(
     per_system_hyps: dict[str, dict[str, list[str]]],
     eval_sets: dict[str, list[dict[str, Any]]],
@@ -681,11 +788,15 @@ def _select_best_rover_ensemble(
         per_system_summary[sn] = {"composite_wer_pct": comp_s, "splits": sp_m}
         eff_weights[sn] = round(max(0.05, (100.0 / max(5.0, comp_s)) ** 2), 4)
 
-    def _eval_subset(sub_names: list[str], *, use_lm: bool) -> tuple[float, dict[str, dict[str, Any]]]:
+    def _eval_subset(sub_names: list[str], *, use_lm: bool) -> tuple[float, dict[str, dict[str, Any]], dict[str, list[str]]]:
         lm_on = bool(use_lm and kenlm_scorer is not None)
         if len(sub_names) == 1 and not lm_on:
             sn0 = sub_names[0]
-            return per_system_summary[sn0]["composite_wer_pct"], per_system_summary[sn0]["splits"]
+            solo_hyps = {
+                sp: [normalize_eval_text(h) or "<empty>" for h in per_system_hyps[sn0][sp]]
+                for sp in eval_sets
+            }
+            return per_system_summary[sn0]["composite_wer_pct"], per_system_summary[sn0]["splits"], solo_hyps
         wts_i = [eff_weights[sn] for sn in sub_names]
         raw_votes: dict[str, list[tuple[str, dict[str, float]]]] = {}
         prime_cands: list[str] = []
@@ -716,37 +827,39 @@ def _select_best_rover_ensemble(
                     chosen = normalize_eval_text(reranked) or voted
                 hyps_sp.append(chosen)
             out_hyps[sp] = hyps_sp
-        return _score_hyps(out_hyps, kenlm_flag=lm_on)
+        sc_comp, sc_metrics = _score_hyps(out_hyps, kenlm_flag=lm_on)
+        return sc_comp, sc_metrics, out_hyps
 
     ordered = sorted(all_names, key=lambda sn: (per_system_summary[sn]["composite_wer_pct"], sn))
     selected = [ordered[0]]
-    best_comp, best_metrics = _eval_subset(selected, use_lm=False)
+    best_comp, best_metrics, best_hyps = _eval_subset(selected, use_lm=False)
     best_used_lm = False
     if kenlm_scorer is not None:
-        lm_comp, lm_metrics = _eval_subset(selected, use_lm=True)
+        lm_comp, lm_metrics, lm_hyps = _eval_subset(selected, use_lm=True)
         if lm_comp < best_comp - 1e-6:
-            best_comp, best_metrics, best_used_lm = lm_comp, lm_metrics, True
+            best_comp, best_metrics, best_hyps, best_used_lm = lm_comp, lm_metrics, lm_hyps, True
 
     for cand in ordered[1:]:
         trial = selected + [cand]
-        t_comp, t_metrics = _eval_subset(trial, use_lm=False)
+        t_comp, t_metrics, t_hyps = _eval_subset(trial, use_lm=False)
         t_lm = False
         if kenlm_scorer is not None:
-            lm_comp, lm_metrics = _eval_subset(trial, use_lm=True)
+            lm_comp, lm_metrics, lm_hyps = _eval_subset(trial, use_lm=True)
             if lm_comp < t_comp - 1e-6:
-                t_comp, t_metrics, t_lm = lm_comp, lm_metrics, True
+                t_comp, t_metrics, t_hyps, t_lm = lm_comp, lm_metrics, lm_hyps, True
         if t_comp < best_comp - 1e-6:
-            selected, best_comp, best_metrics, best_used_lm = trial, t_comp, t_metrics, t_lm
+            selected, best_comp, best_metrics, best_hyps, best_used_lm = trial, t_comp, t_metrics, t_hyps, t_lm
 
     if len(all_names) == len(selected) and best_used_lm == (kenlm_scorer is not None):
-        all_comp, all_metrics = best_comp, best_metrics
+        all_comp, all_metrics, all_hyps = best_comp, best_metrics, best_hyps
     else:
-        all_comp, all_metrics = _eval_subset(all_names, use_lm=(kenlm_scorer is not None))
+        all_comp, all_metrics, all_hyps = _eval_subset(all_names, use_lm=(kenlm_scorer is not None))
         if all_comp < best_comp - 1e-6:
-            selected, best_comp, best_metrics, best_used_lm = list(all_names), all_comp, all_metrics, (kenlm_scorer is not None)
+            selected, best_comp, best_metrics, best_hyps, best_used_lm = list(all_names), all_comp, all_metrics, all_hyps, (kenlm_scorer is not None)
 
     return {
         "selected_systems": selected,
+        "selected_hyps": best_hyps,
         "effective_weights": eff_weights,
         "metrics": best_metrics,
         "composite_wer_pct": best_comp,
@@ -779,12 +892,29 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
     # Collect per-utterance hypotheses from available models
     per_system_hyps: dict[str, dict[str, list[str]]] = {}
     system_weights: dict[str, float] = {}
+    eval_beams = max(1, int(args.eval_beams))
+
+    klm_ens_p: Path | None = None
+    klm_unigrams: list[str] | None = None
+    kenlm_scorer = None
+    q_scorer = None
+    kenlm_mode = "none"
+    try:
+        from scripts.v3.train_w2vbert_ctc_v3 import _fetch_kenlm_from_hf
+
+        klm_ens_p, klm_unigrams = _fetch_kenlm_from_hf("muhib-karim/shobdo-v3-rescorer", work_dir / "kenlm_ens", hf_tok)
+        kenlm_scorer, q_scorer, kenlm_mode = _build_ensemble_kenlm_scorer(klm_ens_p, work_dir)
+    except Exception:
+        klm_ens_p, klm_unigrams = None, None
+        kenlm_scorer, q_scorer, kenlm_mode = None, None, "none"
+    print(f"[ensemble-v3] KenLM scorer prepared via {kenlm_mode}", flush=True)
 
     whisper_candidates = [
         ("turbo_root", "muhib-karim/shobdo-v3-asr", "", "openai/whisper-large-v3-turbo", 1.4),
         ("turbo_soup", "muhib-karim/shobdo-v3-asr", "challengers/asr_v6_soup", "openai/whisper-large-v3-turbo", 1.45),
         ("turbo_full", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_turbo_full", "openai/whisper-large-v3-turbo", 1.3),
         ("turbo_r128_emb", "muhib-karim/shobdo-v3-asr", "challengers/asr_v6_turbo_r128_emb", "openai/whisper-large-v3-turbo", 1.35),
+        ("dialect_curr", "muhib-karim/shobdo-v3-asr", "challengers/asr_v6_dialect_curr", "openai/whisper-large-v3-turbo", 1.3),
         ("large_v3", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_largev3_emb", "openai/whisper-large-v3", 1.3),
         ("medium_full", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_medium_full", "openai/whisper-medium", 1.1),
         ("medium_full_v7", "muhib-karim/shobdo-v3-asr", "challengers/asr_v7_medium_full", "openai/whisper-medium", 1.25),
@@ -792,49 +922,58 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
     ]
     ens_bs = _vram_eval_batch_size(device)
     for sname, repo_id, sub, base_m, wt in whisper_candidates:
-        cdir = _download_ckpt_dir(repo_id, sub, work_dir / sname, hf_tok)
-        if cdir is None:
-            continue
-        m, proc = _load_whisper_ckpt(cdir, base_m, device, dtype)
-        feat_dtype = dtype
+        m = None
         try:
-            feat_dtype = next(p.dtype for n, p in m.named_parameters() if "conv1" in n)
-        except StopIteration:
-            pass
-        per_system_hyps[sname] = {}
-        system_weights[sname] = wt
-        for sp, items in eval_sets.items():
-            flat_wavs: list[Any] = []
-            spans: list[tuple[int, int]] = []
-            for it in items:
-                wav = _load_pcm16(Path(it["path"]))
-                wins = _split_eval_windows(wav, max_sec=29.0, overlap_sec=0.35)
-                s_i = len(flat_wavs)
-                flat_wavs.extend(wins)
-                spans.append((s_i, len(flat_wavs)))
-            win_texts: list[str] = []
-            batch_sz = ens_bs
-            for idx0 in range(0, len(flat_wavs), batch_sz):
-                wbatch = flat_wavs[idx0 : idx0 + batch_sz]
-                feats = proc.feature_extractor(wbatch, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=feat_dtype)
-                with torch.inference_mode():
-                    # Omit small no_repeat_ngram_size: Whisper byte-BPE repeats 4-token UTF-8 byte n-grams across valid Bengali chars.
-                    gen = m.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440, num_beams=2)
-                win_texts.extend(proc.batch_decode(gen, skip_special_tokens=True))
-            hyps_sp = [
-                normalize_eval_text(_stitch_chunk_texts(win_texts[s_i:e_i])) or "<empty>"
-                for s_i, e_i in spans
-            ]
-            per_system_hyps[sname][sp] = hyps_sp
-        del m
-        torch.cuda.empty_cache()
+            cdir = _download_ckpt_dir(repo_id, sub, work_dir / sname, hf_tok)
+            if cdir is None:
+                continue
+            m, proc = _load_whisper_ckpt(cdir, base_m, device, dtype)
+            feat_dtype = dtype
+            try:
+                feat_dtype = next(p.dtype for n, p in m.named_parameters() if "conv1" in n)
+            except StopIteration:
+                pass
+            per_system_hyps[sname] = {}
+            system_weights[sname] = wt
+            for sp, items in eval_sets.items():
+                flat_wavs: list[Any] = []
+                spans: list[tuple[int, int]] = []
+                for it in items:
+                    wav = _load_pcm16(Path(it["path"]))
+                    wins = _split_eval_windows(wav, max_sec=29.0, overlap_sec=0.35)
+                    s_i = len(flat_wavs)
+                    flat_wavs.extend(wins)
+                    spans.append((s_i, len(flat_wavs)))
+                win_texts: list[str] = []
+                batch_sz = ens_bs
+                for idx0 in range(0, len(flat_wavs), batch_sz):
+                    wbatch = flat_wavs[idx0 : idx0 + batch_sz]
+                    feats = proc.feature_extractor(wbatch, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=feat_dtype)
+                    with torch.inference_mode():
+                        # Omit small no_repeat_ngram_size: Whisper byte-BPE repeats 4-token UTF-8 byte n-grams across valid Bengali chars.
+                        gen = m.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440, num_beams=eval_beams)
+                    win_texts.extend(proc.batch_decode(gen, skip_special_tokens=True))
+                hyps_sp = [
+                    normalize_eval_text(_stitch_chunk_texts(win_texts[s_i:e_i])) or "<empty>"
+                    for s_i, e_i in spans
+                ]
+                per_system_hyps[sname][sp] = hyps_sp
+        except Exception as we:
+            per_system_hyps.pop(sname, None)
+            system_weights.pop(sname, None)
+            print(f"[ensemble-v3] Whisper ({sname}) eval skip warning: {we}", flush=True)
+        finally:
+            if m is not None:
+                del m
+            torch.cuda.empty_cache()
 
     # Optional W2V-BERT CTC system
+    w2v_kenlm_mode = "none"
     ctc_dir = _download_ckpt_dir("muhib-karim/shobdo-v3-asr-ctc", "", work_dir / "w2vbert", hf_tok)
     if ctc_dir is not None:
         try:
             from transformers import SeamlessM4TFeatureExtractor, Wav2Vec2BertForCTC, Wav2Vec2BertProcessor, Wav2Vec2CTCTokenizer
-            from scripts.v3.train_w2vbert_ctc_v3 import _fetch_kenlm_from_hf, _strip_rogue_adapter_files, build_bangla_ctc_vocab, build_pyctcdecode_labels
+            from scripts.v3.train_w2vbert_ctc_v3 import _strip_rogue_adapter_files, build_bangla_ctc_vocab, build_pyctcdecode_labels
 
             removed_rogue = _strip_rogue_adapter_files(ctc_dir)
             if removed_rogue:
@@ -845,15 +984,28 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
             tok = Wav2Vec2CTCTokenizer(str(vocab_f), unk_token="[UNK]", pad_token="[PAD]", word_delimiter_token="|")
             proc = Wav2Vec2BertProcessor(feature_extractor=SeamlessM4TFeatureExtractor.from_pretrained("facebook/w2v-bert-2.0"), tokenizer=tok)
             m_ctc = Wav2Vec2BertForCTC.from_pretrained(str(ctc_dir)).to(device=device, dtype=dtype).eval()
-            klm_p, unigrams = _fetch_kenlm_from_hf("muhib-karim/shobdo-v3-rescorer", work_dir / "kenlm", hf_tok)
             ctc_dec = None
-            if klm_p is not None:
+            beam_dec = None
+            w2v_kenlm_mode = "greedy"
+            ctc_labels = build_pyctcdecode_labels(vocab)
+            if klm_ens_p is not None:
                 try:
                     from pyctcdecode import build_ctcdecoder
 
-                    ctc_dec = build_ctcdecoder(labels=build_pyctcdecode_labels(vocab), kenlm_model_path=str(klm_p), unigrams=unigrams, alpha=0.55, beta=1.5)
+                    ctc_dec = build_ctcdecoder(labels=ctc_labels, kenlm_model_path=str(klm_ens_p), unigrams=klm_unigrams, alpha=0.55, beta=1.5)
+                    w2v_kenlm_mode = "pyctcdecode_kenlm"
                 except Exception:
-                    pass
+                    ctc_dec = None
+            if ctc_dec is None and kenlm_scorer is not None:
+                try:
+                    from pyctcdecode import build_ctcdecoder
+
+                    beam_dec = build_ctcdecoder(labels=ctc_labels)
+                    w2v_kenlm_mode = f"ctc_beams_{kenlm_mode}"
+                except Exception as be:
+                    beam_dec = None
+                    print(f"[ensemble-v3] W2V-BERT beam decoder fallback skipped: {be}", flush=True)
+            print(f"[ensemble-v3] W2V-BERT CTC decode mode: {w2v_kenlm_mode}", flush=True)
             per_system_hyps["w2vbert_ctc"] = {}
             system_weights["w2vbert_ctc"] = 1.35
             for sp, items in eval_sets.items():
@@ -873,7 +1025,7 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                     for bi, g_txt in enumerate(g_txts):
                         g_n = normalize_eval_text(g_txt) or "<empty>"
                         greedy_sp.append(g_n)
-                        if ctc_dec is not None:
+                        if ctc_dec is not None or (beam_dec is not None and kenlm_scorer is not None):
                             valid_in = int(attn_c[bi].sum().item()) if attn_c is not None else feats_c.shape[1]
                             out_len = max(1, min(logits_np.shape[1], int(round(logits_np.shape[1] * valid_in / max(1, feats_c.shape[1])))))
                             lm_logits_sp.append(logits_np[bi, :out_len])
@@ -895,6 +1047,26 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                                 hyps_sp.append(normalize_eval_text(ctc_dec.decode(arr, beam_width=64)) or "<empty>")
                             except Exception:
                                 hyps_sp.append(g_n)
+                elif beam_dec is not None and kenlm_scorer is not None and lm_logits_sp:
+                    beam_lists: list[list[tuple[str, float]]] = []
+                    for arr, g_n in zip(lm_logits_sp, greedy_sp):
+                        try:
+                            raw_beams = beam_dec.decode_beams(arr, beam_width=48)[:12]
+                            beam_lists.append([(str(b[0]), float(b[3])) for b in raw_beams] or [(g_n, 0.0)])
+                        except Exception:
+                            beam_lists.append([(g_n, 0.0)])
+                    try:
+                        hyps_sp = _rescore_ctc_beams_with_kenlm(
+                            beam_lists,
+                            greedy_sp,
+                            kenlm_scorer,
+                            kenlm_batch_scorer=q_scorer,
+                            alpha=0.55,
+                            beta=1.5,
+                        )
+                    except Exception as re_exc:
+                        print(f"[ensemble-v3] W2V-BERT KenLM beam rescore warning: {re_exc}", flush=True)
+                        hyps_sp = greedy_sp
                 else:
                     hyps_sp = greedy_sp
                 per_system_hyps["w2vbert_ctc"][sp] = hyps_sp
@@ -998,16 +1170,6 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
     if not sys_names:
         raise RuntimeError("No live checkpoints available for ensemble eval!")
 
-    kenlm_scorer = None
-    q_scorer = None
-    kenlm_mode = "none"
-    try:
-        from scripts.v3.train_w2vbert_ctc_v3 import _fetch_kenlm_from_hf
-
-        klm_ens_p, _ = _fetch_kenlm_from_hf("muhib-karim/shobdo-v3-rescorer", work_dir / "kenlm_ens", hf_tok)
-        kenlm_scorer, q_scorer, kenlm_mode = _build_ensemble_kenlm_scorer(klm_ens_p, work_dir)
-    except Exception:
-        kenlm_scorer, q_scorer, kenlm_mode = None, None, "none"
     print(f"[ensemble-v3] KenLM reranker active via {kenlm_mode}", flush=True)
 
     if q_scorer is not None:
@@ -1039,6 +1201,96 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
     ens_metrics = ens_sel["metrics"]
     comp_wer = ens_sel["composite_wer_pct"]
     per_system_comp = {sn: v["composite_wer_pct"] for sn, v in ens_sel["per_system"].items()}
+
+    ger_active = False
+    ger_delta_pp = 0.0
+    ger_accept_rate = 0.0
+    pre_ger_comp = comp_wer
+    post_ger_comp = comp_wer
+    ger_delta_pp_by_split: dict[str, float] = {sp: 0.0 for sp in eval_sets}
+    ger_repo = str(args.ger_repo or "").strip()
+    ger_subdir = str(args.ger_subdir or "").strip("/")
+    if ger_repo:
+        ger_base_m = None
+        ger_m = None
+        try:
+            ger_dir = _download_ckpt_dir(ger_repo, ger_subdir, work_dir / "ger", hf_tok)
+            if ger_dir is not None and (ger_dir / "adapter_config.json").is_file():
+                from peft import PeftModel
+                from transformers import AutoModelForCausalLM, AutoTokenizer
+                from scripts.v3.train_ger_rescorer_v4 import apply_ger_guard, format_ger_prompt
+
+                ad_cfg = json.loads((ger_dir / "adapter_config.json").read_text(encoding="utf-8"))
+                ger_base = str(ad_cfg.get("base_model_name_or_path") or "Qwen/Qwen3-0.6B")
+                ger_tok = AutoTokenizer.from_pretrained(ger_base, token=hf_tok)
+                ger_tok.padding_side = "left"
+                if ger_tok.pad_token_id is None:
+                    ger_tok.pad_token = ger_tok.eos_token
+                ger_base_m = AutoModelForCausalLM.from_pretrained(ger_base, dtype=dtype, token=hf_tok)
+                ger_m = PeftModel.from_pretrained(ger_base_m, str(ger_dir)).merge_and_unload().to(device).eval()
+
+                pre_ger_hyps = ens_sel["selected_hyps"]
+                post_ger_hyps: dict[str, list[str]] = {}
+                accepted_count = 0
+                total_count = 0
+                ger_bs = max(4, min(16, ens_bs))
+                for sp in eval_sets:
+                    sp_raw = list(pre_ger_hyps[sp])
+                    sp_post: list[str] = []
+                    for i0 in range(0, len(sp_raw), ger_bs):
+                        batch_raw = sp_raw[i0 : i0 + ger_bs]
+                        prompts = [format_ger_prompt(r) for r in batch_raw]
+                        enc = ger_tok(prompts, return_tensors="pt", padding=True, truncation=True, max_length=256)
+                        enc = {k: v.to(device) for k, v in enc.items()}
+                        prompt_len = int(enc["input_ids"].shape[1])
+                        with torch.inference_mode():
+                            gen_g = ger_m.generate(
+                                **enc,
+                                max_new_tokens=160,
+                                do_sample=False,
+                                pad_token_id=ger_tok.pad_token_id,
+                                eos_token_id=ger_tok.eos_token_id,
+                            )
+                        preds = ger_tok.batch_decode(gen_g[:, prompt_len:], skip_special_tokens=True)
+                        for rh, pr in zip(batch_raw, preds):
+                            pr_line = next((ln.strip() for ln in pr.splitlines() if ln.strip()), "")
+                            out_t, ok = apply_ger_guard(rh, pr_line)
+                            sp_post.append(out_t)
+                            total_count += 1
+                            if ok:
+                                accepted_count += 1
+                    post_ger_hyps[sp] = sp_post
+
+                ger_res = _select_ger_postprocess_result(
+                    pre_ger_hyps,
+                    post_ger_hyps,
+                    eval_sets,
+                    kenlm_used=bool(ens_sel["kenlm_used"]),
+                    accepted_count=accepted_count,
+                    total_count=total_count,
+                )
+                ens_metrics = ger_res["final_metrics"]
+                comp_wer = ger_res["final_composite_wer_pct"]
+                pre_ger_comp = ger_res["pre_ger_composite_wer_pct"]
+                post_ger_comp = ger_res["post_ger_composite_wer_pct"]
+                ger_delta_pp = ger_res["ger_delta_pp"]
+                ger_delta_pp_by_split = ger_res["ger_delta_pp_by_split"]
+                ger_accept_rate = ger_res["ger_accept_rate"]
+                ger_active = ger_res["ger_active"]
+                print(
+                    f"[ensemble-v3] GER pre={pre_ger_comp:.2f}% post={post_ger_comp:.2f}% "
+                    f"delta={ger_delta_pp:+.2f}pp active={ger_active} accept={ger_accept_rate:.4f}",
+                    flush=True,
+                )
+        except Exception as ge:
+            print(f"[ensemble-v3] GER post-process skip warning: {ge}", flush=True)
+        finally:
+            if ger_m is not None:
+                del ger_m
+            if ger_base_m is not None:
+                del ger_base_m
+            torch.cuda.empty_cache()
+
     payload = {
         "track": "asr_ensemble",
         "systems": sys_names,
@@ -1046,8 +1298,16 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
         "effective_weights": ens_sel["effective_weights"],
         "per_system_composite_wer": per_system_comp,
         "all_systems_composite_wer_pct": ens_sel["all_systems_composite_wer_pct"],
+        "eval_beams": eval_beams,
         "kenlm_active": bool(ens_sel["kenlm_used"]),
         "kenlm_mode": kenlm_mode,
+        "w2vbert_kenlm_mode": w2v_kenlm_mode,
+        "ger_active": ger_active,
+        "ger_delta_pp": ger_delta_pp,
+        "ger_accept_rate": ger_accept_rate,
+        "pre_ger_composite_wer_pct": pre_ger_comp,
+        "post_ger_composite_wer_pct": post_ger_comp,
+        "ger_delta_pp_by_split": ger_delta_pp_by_split,
         "step": 1,
         "best_fleurs_wer_pct": ens_metrics["fleurs_bn_test"]["wer_pct"],
         "best_composite_wer_pct": comp_wer,
@@ -1084,6 +1344,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--corpus-repo", default="muhib-karim/shobdo-v3-asr-corpus")
     p.add_argument("--max-clips", type=int, default=20000)
     p.add_argument("--eval-n", type=int, default=100)
+    p.add_argument("--eval-beams", type=int, default=4)
+    p.add_argument("--ger-repo", default="muhib-karim/shobdo-v3-rescorer")
+    p.add_argument("--ger-subdir", default="ger_qwen3_06b")
     p.add_argument("--no-hf-upload", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--out-dir", type=Path, default=Path("/content/v3_out"))

@@ -2106,6 +2106,123 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
             "L4,T4-HM,T4",
         )
 
+    def test_rescore_ctc_beams_with_kenlm_and_batch_prime(self) -> None:
+        soup_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py", "shobdo_test_soup_ctc_beams")
+
+        class _FakeBatchScorer:
+            def __init__(self) -> None:
+                self.calls: list[list[str]] = []
+                self._scores = {
+                    "আমি বাংলায় কথা বলি": -1.2,
+                    "আমিবাংলায় কথা বলি": -8.5,
+                }
+
+            def score_batch(self, texts: list[str]) -> dict[str, float]:
+                self.calls.append(list(texts))
+                return {t: self._scores.get(t, -10.0) for t in texts}
+
+            def score(self, text: str) -> float:
+                return self._scores.get(text, -10.0)
+
+        scorer = _FakeBatchScorer()
+        out = soup_mod._rescore_ctc_beams_with_kenlm(
+            [
+                [("আমিবাংলায় কথা বলি", -0.5), ("আমি বাংলায় কথা বলি", -0.5), ("", -0.1)],
+                [],
+            ],
+            ["আমি", "বৃষ্টি হচ্ছে"],
+            scorer.score,
+            kenlm_batch_scorer=scorer,
+            alpha=0.55,
+            beta=1.5,
+        )
+        self.assertEqual(len(scorer.calls), 1)
+        self.assertEqual(out, ["আমি বাংলায় কথা বলি", "বৃষ্টি হচ্ছে"])
+
+    def test_select_ger_postprocess_result_ab_gate_and_parser_flags(self) -> None:
+        soup_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py", "shobdo_test_soup_ger_gate")
+        parser = soup_mod.build_parser()
+        parsed = parser.parse_args(["--mode", "ensemble-eval"])
+        self.assertEqual(parsed.eval_beams, 4)
+        self.assertEqual(parsed.ger_repo, "muhib-karim/shobdo-v3-rescorer")
+        self.assertEqual(parsed.ger_subdir, "ger_qwen3_06b")
+
+        eval_sets = {
+            "fleurs_bn_test": [{"norm": "আমি আজ বাড়ি যাচ্ছি"}],
+            "subakko_bd_test": [{"norm": "আজ ঢাকায় বৃষ্টি হচ্ছে"}],
+            "subakko_noisy_5db": [{"norm": "রোগীকে ট্যাবলেট দিন"}],
+            "ben10_dialect_test": [{"norm": "বাড়ি যাচ্ছি"}],
+            "commonvoice_bn_test": [{"norm": "নদীর জল সুন্দর"}],
+        }
+        pre_hyps = {
+            "fleurs_bn_test": ["আমি আজ বারি যাচ্ছি"],
+            "subakko_bd_test": ["আজ ঢাকায় বৃষ্টি হচ্ছে"],
+            "subakko_noisy_5db": ["রোগীকে ট্যাবলেট দিন"],
+            "ben10_dialect_test": ["বারি যাচ্ছি"],
+            "commonvoice_bn_test": ["নদীর জল সুন্দর"],
+        }
+        better_hyps = {sp: [it["norm"] for it in items] for sp, items in eval_sets.items()}
+        worse_hyps = {sp: ["ভুল শব্দ এক দুই"] for sp in eval_sets}
+
+        def _fake_wer(r_list: list[str], h_list: list[str]) -> float:
+            errs = 0
+            tot = 0
+            for r, h in zip(r_list, h_list):
+                rw, hw = r.split(), h.split()
+                tot += max(1, len(rw))
+                errs += abs(len(rw) - len(hw)) + sum(1 for a, b in zip(rw, hw) if a != b)
+            return float(errs) / float(max(1, tot))
+
+        fake_jiwer = types.ModuleType("jiwer")
+        fake_jiwer.wer = _fake_wer
+        fake_jiwer.cer = _fake_wer
+
+        with mock.patch.dict(sys.modules, {"jiwer": fake_jiwer}):
+            res_ok = soup_mod._select_ger_postprocess_result(
+                pre_hyps, better_hyps, eval_sets, kenlm_used=True, accepted_count=5, total_count=5
+            )
+            self.assertTrue(res_ok["ger_active"])
+            self.assertGreater(res_ok["ger_delta_pp"], 0.0)
+            self.assertEqual(res_ok["final_composite_wer_pct"], res_ok["post_ger_composite_wer_pct"])
+            self.assertGreater(res_ok["ger_delta_pp_by_split"]["fleurs_bn_test"], 0.0)
+
+            res_rej = soup_mod._select_ger_postprocess_result(
+                pre_hyps, worse_hyps, eval_sets, kenlm_used=True, accepted_count=2, total_count=5
+            )
+            self.assertFalse(res_rej["ger_active"])
+            self.assertLess(res_rej["ger_delta_pp"], 0.0)
+            self.assertEqual(res_rej["final_composite_wer_pct"], res_rej["pre_ger_composite_wer_pct"])
+            self.assertEqual(res_rej["ger_accept_rate"], 0.4)
+
+            rover_res = soup_mod._select_best_rover_ensemble(
+                {"sys_a": pre_hyps, "sys_b": better_hyps},
+                eval_sets,
+                {"sys_a": 1.0, "sys_b": 1.0},
+            )
+            self.assertIn("selected_hyps", rover_res)
+            self.assertEqual(set(rover_res["selected_hyps"].keys()), set(eval_sets.keys()))
+
+    def test_research_graph_proposes_v5_ens_eval_04_at_priority_zero(self) -> None:
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_ens04")
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_ens04")
+        graph = {
+            "nodes": {
+                "V4-ENS-EVAL-03": {"exp_id": "V4-ENS-EVAL-03", "track": "asr_ensemble", "status": "KEEP"},
+                "V4-GER-QWEN06B-01": {"exp_id": "V4-GER-QWEN06B-01", "track": "asr_ger", "status": "KEEP"},
+            },
+            "edges": [],
+            "families": {},
+        }
+        props = rg.propose_next_experiments(graph, active_ids=set(), pending_ids=set())
+        match = [p for p in props if p["exp_id"] == "V5-ENS-EVAL-04"]
+        self.assertEqual(len(match), 1)
+        args = match[0]["args"]
+        self.assertIn("--eval-beams", args)
+        self.assertEqual(args[args.index("--eval-beams") + 1], "4")
+        self.assertEqual(args[args.index("--ger-repo") + 1], "muhib-karim/shobdo-v3-rescorer")
+        self.assertEqual(args[args.index("--ger-subdir") + 1], "ger_qwen3_06b")
+        self.assertEqual(ar._queue_priority_key({"exp_id": "V5-ENS-EVAL-04"}), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

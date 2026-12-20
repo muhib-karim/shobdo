@@ -1865,6 +1865,35 @@ def propose_next_experiments(
             "hypothesis": "ROVER multi-architecture ensemble with native C++ 15M-line 5-gram KenLM reranking fallback",
             "args": ["--mode", "ensemble-eval", "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus"],
         })
+    if (
+        str((nodes.get("V4-ENS-EVAL-03") or {}).get("status") or "") in ("KEEP", "DISCARD", "CRASH")
+        and str((nodes.get("V4-GER-QWEN06B-01") or {}).get("status") or "") == "KEEP"
+        and "V5-ENS-EVAL-04" not in done_or_queued
+        and not families.get("asr_ensemble::root", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V5-ENS-EVAL-04",
+            "parent_id": "V4-ENS-EVAL-03",
+            "track": "asr_ensemble",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v5-ens-v4",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_ensemble",
+            "script": "scripts/v3/model_soup_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 2.0,
+            "mutation": "rover_clean_mobile_ctc_kenlm_ger_v5",
+            "model_size_mb": 3500.0,
+            "hypothesis": "ROVER with cleaned mobile_small, dialect_curr, beam=4, C++ 15M-line KenLM CTC beam rescoring, and A/B-gated Qwen3-0.6B GER post-processing",
+            "args": [
+                "--mode", "ensemble-eval",
+                "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                "--eval-beams", "4",
+                "--ger-repo", "muhib-karim/shobdo-v3-rescorer",
+                "--ger-subdir", "ger_qwen3_06b",
+            ],
+        })
     if (corpus_ready or has_multi_arch) and "V3-SOTA-BENCH-01" not in done_or_queued:
         proposals.append({
             "exp_id": "V3-SOTA-BENCH-01",
