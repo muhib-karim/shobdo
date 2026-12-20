@@ -1658,14 +1658,44 @@ def _should_upload_asr_checkpoint(
 
 def _ensure_tied_weights(model: Any) -> None:
     """Re-tie shared embeddings and LM head after device/dtype moves or EMA swaps (torch_tpu breaks sharing on .to())."""
+    base_m = getattr(model, "base_model", None)
+    inner = getattr(base_m, "model", base_m) if base_m is not None else model
+    get_in = getattr(inner, "get_input_embeddings", None)
+    get_out = getattr(inner, "get_output_embeddings", None)
+    if callable(get_in) and callable(get_out):
+        in_emb = get_in()
+        out_emb = get_out()
+        is_mts = any(
+            hasattr(emb, "modules_to_save") or hasattr(emb, "original_module")
+            for emb in (in_emb, out_emb)
+            if emb is not None
+        )
+        if is_mts:
+            if bool(getattr(getattr(inner, "config", None), "tie_word_embeddings", True)) and in_emb is not None and out_emb is not None:
+                in_orig = getattr(in_emb, "original_module", in_emb)
+                out_orig = getattr(out_emb, "original_module", out_emb)
+                if hasattr(in_orig, "weight") and hasattr(out_orig, "weight"):
+                    out_orig.weight = in_orig.weight
+                in_mts = getattr(in_emb, "modules_to_save", None)
+                out_mts = getattr(out_emb, "modules_to_save", None)
+                if in_mts is not None and out_mts is not None and hasattr(in_mts, "keys") and hasattr(out_mts, "keys"):
+                    for k in list(out_mts.keys()):
+                        if k in in_mts and hasattr(in_mts[k], "weight") and hasattr(out_mts[k], "weight"):
+                            out_mts[k].weight = in_mts[k].weight
+            return
     tie_fn = getattr(model, "tie_weights", None)
     if callable(tie_fn):
-        tie_fn()
-    base_m = getattr(model, "base_model", None)
+        try:
+            tie_fn()
+        except KeyError:
+            pass
     if base_m is not None:
         base_tie = getattr(base_m, "tie_weights", None)
         if callable(base_tie):
-            base_tie()
+            try:
+                base_tie()
+            except KeyError:
+                pass
 
 
 def _save_model_safely(model: Any, processor: Any, save_dir: Path, backend: str, torch_mod: Any) -> None:

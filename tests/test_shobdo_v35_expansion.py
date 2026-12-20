@@ -1777,6 +1777,56 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertEqual(launch_mod._eval_grace_minutes(False), 45.0)
         self.assertIn("_eval_grace_minutes(is_tpu)", launch_src)
 
+    def test_ensure_tied_weights_handles_peft_modules_to_save_wrapper(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_peft_mts_tie")
+
+        class _FakeEmb:
+            def __init__(self, w: Any) -> None:
+                self.weight = w
+
+        class _FakeMtsWrapper:
+            def __init__(self, orig_w: Any, adapter_w: Any) -> None:
+                self.original_module = _FakeEmb(orig_w)
+                self.modules_to_save = {"default": _FakeEmb(adapter_w)}
+
+            @property
+            def weight(self) -> Any:
+                return self.modules_to_save["default"].weight
+
+            @weight.setter
+            def weight(self, _value: Any) -> None:
+                raise KeyError("attribute 'weight' already exists")
+
+        in_emb = _FakeMtsWrapper(["in_orig"], ["in_def"])
+        out_emb = _FakeMtsWrapper(["out_orig"], ["out_def"])
+        tie_calls: list[str] = []
+
+        class _FakeInner:
+            config = types.SimpleNamespace(tie_word_embeddings=True)
+
+            def get_input_embeddings(self) -> Any:
+                return in_emb
+
+            def get_output_embeddings(self) -> Any:
+                return out_emb
+
+        class _FakeBase:
+            model = _FakeInner()
+
+            def tie_weights(self) -> None:
+                tie_calls.append("base")
+
+        class _FakePeft:
+            base_model = _FakeBase()
+
+            def tie_weights(self) -> None:
+                tie_calls.append("model")
+
+        asr_mod._ensure_tied_weights(_FakePeft())
+        self.assertEqual(tie_calls, [])
+        self.assertIs(out_emb.original_module.weight, in_emb.original_module.weight)
+        self.assertIs(out_emb.modules_to_save["default"].weight, in_emb.modules_to_save["default"].weight)
+
 
 if __name__ == "__main__":
     unittest.main()
