@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-20T06:40:08Z",
+  "updated_at_utc": "2026-12-20T06:59:18Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -3147,7 +3147,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T07:07:24Z",
-      "updated_at_utc": "2026-12-20T03:32:51Z",
+      "updated_at_utc": "2026-12-20T06:56:38Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -5850,7 +5850,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-20T01:05:18Z",
-      "updated_at_utc": "2026-12-20T06:38:18Z"
+      "updated_at_utc": "2026-12-20T06:56:28Z"
     },
     "V3-QWEN3-ASR-17B-01-M5-M1-M2-M1": {
       "exp_id": "V3-QWEN3-ASR-17B-01-M5-M1-M2-M1",
@@ -5907,9 +5907,23 @@
         "--source-weights",
         "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-20T03:01:06Z",
-      "updated_at_utc": "2026-12-20T03:01:06Z"
+      "updated_at_utc": "2026-12-20T06:59:18Z",
+      "crash_count": 0,
+      "primary_metric": "asr_composite_wer_pct",
+      "score": 35.577,
+      "composite_wer": 35.577,
+      "split_wers": {
+        "fleurs_bn_test": 22.78,
+        "subakko_bd_test": 25.94,
+        "subakko_noisy_5db": 43.7,
+        "ben10_dialect_test": 79.8,
+        "commonvoice_bn_test": 29.12
+      },
+      "step_or_epoch": "step_2000",
+      "gpu": "L4",
+      "elapsed_s": 14290.7
     },
     "V5-MOB-1300H-PUSH-M5": {
       "exp_id": "V5-MOB-1300H-PUSH-M5",
@@ -5978,9 +5992,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-20T03:45:26Z",
-      "updated_at_utc": "2026-12-20T06:38:08Z"
+      "updated_at_utc": "2026-12-20T06:40:28Z"
     },
     "V5-MED-FULL-1300H-CONT": {
       "exp_id": "V5-MED-FULL-1300H-CONT",
@@ -6702,8 +6716,8 @@
     },
     "asr_qwen3::root": {
       "consecutive_discards": 0,
-      "keeps": 4,
-      "best_score": 36.206,
+      "keeps": 5,
+      "best_score": 35.577,
       "pruned": false
     },
     "asr_rescore::root": {
