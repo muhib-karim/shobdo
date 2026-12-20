@@ -1551,6 +1551,97 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertLess(d300, 0.98)
         self.assertEqual(qwen_mod._ema_step_decay(0.999, 1005, resumed_step=1000), 0.999)
 
+    def test_w2vbert_static_ctc_loss_avoids_masked_select_on_tpu(self) -> None:
+        w2v_path = REPO_ROOT / "scripts" / "v3" / "train_w2vbert_ctc_v3.py"
+        w2v_mod = load_script_module(w2v_path, "shobdo_test_w2v_static_ctc")
+        w2v_src = w2v_path.read_text(encoding="utf-8")
+
+        captured: dict[str, Any] = {}
+
+        class _FakeTensor:
+            def __init__(self, shape: tuple[int, ...], vals: list[int] | None = None) -> None:
+                self.shape = shape
+                self.vals = vals or []
+                self.device = "tpu:0"
+
+            def transpose(self, d0: int, d1: int) -> "_FakeTensor":
+                sh = list(self.shape)
+                sh[d0], sh[d1] = sh[d1], sh[d0]
+                return _FakeTensor(tuple(sh), self.vals)
+
+            def sum(self, _dim: int) -> "_FakeTensor":
+                return _FakeTensor((self.shape[0],), self.vals)
+
+            def to(self, dtype: Any = None, **_kw: Any) -> "_FakeTensor":
+                return _FakeTensor(self.shape, self.vals)
+
+            def clamp(self, min: int = 0, max: int | None = None) -> "_FakeTensor":
+                vals = [v if v >= min else min for v in self.vals]
+                if max is not None:
+                    vals = [v if v <= max else max for v in vals]
+                return _FakeTensor(self.shape, vals)
+
+            def __ge__(self, thr: int) -> "_FakeTensor":
+                return _FakeTensor(self.shape, [1 if v >= thr else 0 for v in self.vals])
+
+        class _FakeF:
+            @staticmethod
+            def log_softmax(x: _FakeTensor, dim: int = -1, dtype: Any = None) -> _FakeTensor:
+                return _FakeTensor(x.shape)
+
+            @staticmethod
+            def ctc_loss(log_probs: Any, targets: Any, input_lengths: Any, target_lengths: Any, **kw: Any) -> float:
+                captured["log_probs_shape"] = log_probs.shape
+                captured["targets_shape"] = targets.shape
+                captured["input_lengths"] = list(input_lengths.vals)
+                captured["target_lengths"] = list(target_lengths.vals)
+                captured["kw"] = kw
+                return 1.25
+
+        fake_torch = types.SimpleNamespace(
+            float32="fp32",
+            long="int64",
+            full=lambda shape, fill, dtype=None, device=None: _FakeTensor(tuple(shape), [fill] * shape[0]),
+            nn=types.SimpleNamespace(functional=_FakeF),
+        )
+
+        class _FakeModel:
+            config = types.SimpleNamespace(pad_token_id=7, ctc_loss_reduction="mean", ctc_zero_infinity=True)
+
+            @staticmethod
+            def _get_feat_extract_output_lengths(lens: _FakeTensor) -> _FakeTensor:
+                return _FakeTensor(lens.shape, [400, 120])
+
+        logits = _FakeTensor((2, 256, 64))
+        mask = _FakeTensor((2, 512), [512, 240])
+        labels = _FakeTensor((2, 8), [1, 2, -100, -100, 3, 4, 5, -100])
+        loss_val = w2v_mod._compute_static_ctc_loss(_FakeModel(), logits, mask, labels, fake_torch)
+        self.assertEqual(loss_val, 1.25)
+        self.assertEqual(captured["log_probs_shape"], (256, 2, 64))
+        self.assertEqual(captured["targets_shape"], (2, 8))
+        self.assertEqual(captured["input_lengths"], [256, 120])
+        self.assertEqual(captured["kw"], {"blank": 7, "reduction": "mean", "zero_infinity": True})
+        self.assertLess(w2v_mod._ema_step_decay(0.999, 1, resumed_step=0), 0.25)
+        self.assertEqual(w2v_mod._ema_step_decay(0.999, 1255, resumed_step=1250), 0.999)
+        self.assertIn("out = model(input_features=feats, attention_mask=mask)", w2v_src)
+        self.assertIn("_compute_static_ctc_loss(model, out.logits, mask, lbls, torch)", w2v_src)
+
+    def test_train_asr_v3_ema_warmup_and_over_budget_skip(self) -> None:
+        asr_path = REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py"
+        asr_mod = load_script_module(asr_path, "shobdo_test_asr_ema_warmup")
+        asr_src = asr_path.read_text(encoding="utf-8")
+        qwen_src = (REPO_ROOT / "scripts" / "v3" / "train_qwen3_asr_v3.py").read_text(encoding="utf-8")
+
+        self.assertLess(asr_mod._ema_step_decay(0.999, 1, resumed_step=0), 0.25)
+        d400 = asr_mod._ema_step_decay(0.999, 400, resumed_step=0)
+        self.assertGreater(d400, 0.97)
+        self.assertLess(d400, 0.985)
+        self.assertEqual(asr_mod._ema_step_decay(0.999, 400, resumed_step=200), 0.999)
+        self.assertFalse(asr_mod._should_eval_ema(True, 400, is_final_eval=False, raw_eval_s=1800.0, over_budget=True))
+        self.assertTrue(asr_mod._should_eval_ema(True, 400, is_final_eval=False, raw_eval_s=1800.0, over_budget=False))
+        self.assertIn("over_budget=over_budget", asr_src)
+        self.assertIn("over_budget=over_budget", qwen_src)
+
 
 if __name__ == "__main__":
     unittest.main()

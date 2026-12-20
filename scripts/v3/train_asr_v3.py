@@ -1351,6 +1351,14 @@ def _effective_eval_beams(eval_beams: int, *, backend: str, is_final_eval: bool)
     return b
 
 
+def _ema_step_decay(base_decay: float, step: int, *, resumed_step: int = 0) -> float:
+    """Ramp EMA decay on fresh runs so early shadow weights do not stay anchored to base initialization."""
+    base = float(base_decay)
+    if int(resumed_step) > 0 or int(step) <= 0:
+        return base
+    return min(base, (1.0 + float(step)) / (10.0 + float(step)))
+
+
 def _should_eval_ema(
     has_ema: bool,
     step: int,
@@ -1359,11 +1367,12 @@ def _should_eval_ema(
     raw_eval_s: float,
     min_ema_step: int = 400,
     max_final_raw_eval_s: float = 1500.0,
+    over_budget: bool = False,
 ) -> bool:
     """Decide whether to run a second 5-split EMA eval pass without blowing final-eval headroom."""
     if not has_ema or int(step) < int(min_ema_step):
         return False
-    if is_final_eval and float(raw_eval_s) > float(max_final_raw_eval_s):
+    if (is_final_eval or over_budget) and float(raw_eval_s) > float(max_final_raw_eval_s):
         return False
     return True
 
@@ -2591,10 +2600,11 @@ def main() -> int:
                 if is_tpu:
                     _sync_device(torch, backend)
                 if ema_shadow is not None:
+                    eff_ema_decay = _ema_step_decay(ema_decay, step, resumed_step=resumed_step)
                     with torch.no_grad():
                         for nm, p_ in model.named_parameters():
                             if nm in ema_shadow:
-                                ema_shadow[nm].mul_(ema_decay).add_(p_.detach().float().cpu(), alpha=1.0 - ema_decay)
+                                ema_shadow[nm].mul_(eff_ema_decay).add_(p_.detach().float().cpu(), alpha=1.0 - eff_ema_decay)
 
                 if step % 25 == 0:
                     avg_l = running_loss / float(max(1, loss_steps))
@@ -2619,6 +2629,7 @@ def main() -> int:
                         repetition_penalty=float(args.repetition_penalty),
                     )
                     raw_eval_s = time.monotonic() - t_raw_eval0
+                    over_budget = ((time.monotonic() - t_start) / 60.0) >= args.max_minutes
                     used_ema = False
                     raw_backup: dict[str, Any] | None = None
                     if _should_eval_ema(
@@ -2626,6 +2637,7 @@ def main() -> int:
                         step,
                         is_final_eval=is_final_eval,
                         raw_eval_s=raw_eval_s,
+                        over_budget=over_budget,
                     ):
                         raw_backup = {nm: p_.detach().cpu().clone() for nm, p_ in model.named_parameters() if nm in ema_shadow}
                         with torch.no_grad():

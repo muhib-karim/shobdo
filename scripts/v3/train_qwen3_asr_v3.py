@@ -949,6 +949,7 @@ def main(argv: list[str] | None = None) -> int:
                     t_raw_eval0 = time.monotonic()
                     ev = evaluate_qwen3(model, processor, wrapper, eval_sets, device=device, dtype=dtype, batch_size=eval_bs)
                     raw_eval_s = time.monotonic() - t_raw_eval0
+                    over_budget = ((time.monotonic() - t_start) / 60.0) >= args.max_minutes
                     raw_backup = None
                     used_ema = False
                     if _should_eval_ema(
@@ -957,6 +958,7 @@ def main(argv: list[str] | None = None) -> int:
                         is_final_eval=is_final,
                         raw_eval_s=raw_eval_s,
                         min_ema_step=300,
+                        over_budget=over_budget,
                     ):
                         raw_backup = {nm: p_.detach().cpu().clone() for nm, p_ in model.named_parameters() if nm in ema_shadow}
                         with torch.no_grad():

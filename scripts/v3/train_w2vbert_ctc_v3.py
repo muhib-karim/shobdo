@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import gc
 import importlib.util
 import json
+import math
 import multiprocessing
 import os
 from pathlib import Path
@@ -258,6 +259,40 @@ def _compute_ctc_batch_config(vram_gb: float, backend: str = "cuda") -> dict[str
     if vram_gb >= 22.0:
         return {"train_bs": 8, "grad_accum": 4, "eval_bs": 16, "use_grad_ckpt": True}
     return {"train_bs": 4, "grad_accum": 8, "eval_bs": 8, "use_grad_ckpt": True}
+
+
+def _ema_step_decay(base_decay: float, step: int, *, resumed_step: int = 0) -> float:
+    """Ramp EMA decay on fresh runs so early shadow weights do not lag behind initial updates."""
+    base = float(base_decay)
+    if int(resumed_step) > 0 or int(step) <= 0:
+        return base
+    return min(base, (1.0 + float(step)) / (10.0 + float(step)))
+
+
+def _compute_static_ctc_loss(model: Any, logits: Any, attention_mask: Any, labels: Any, torch: Any) -> Any:
+    """Compute CTC loss with static 2-D targets on TPU to avoid dynamic masked_select XLA recompiles."""
+    log_probs = torch.nn.functional.log_softmax(logits, dim=-1, dtype=torch.float32).transpose(0, 1)
+    max_t = int(log_probs.shape[0])
+    if attention_mask is not None and hasattr(model, "_get_feat_extract_output_lengths"):
+        input_lengths = model._get_feat_extract_output_lengths(attention_mask.sum(-1).to(dtype=torch.long)).to(dtype=torch.long)
+    else:
+        input_lengths = torch.full((int(logits.shape[0]),), max_t, dtype=torch.long, device=logits.device)
+    input_lengths = input_lengths.clamp(min=0, max=max_t)
+    target_lengths = (labels >= 0).sum(-1).to(dtype=torch.long)
+    targets_2d = labels.clamp(min=0).to(dtype=torch.long)
+    cfg = getattr(model, "config", None)
+    blank_id = int(getattr(cfg, "pad_token_id", 0) or 0)
+    reduction = str(getattr(cfg, "ctc_loss_reduction", "mean") or "mean")
+    zero_inf = bool(getattr(cfg, "ctc_zero_infinity", True))
+    return torch.nn.functional.ctc_loss(
+        log_probs,
+        targets_2d,
+        input_lengths,
+        target_lengths,
+        blank=blank_id,
+        reduction=reduction,
+        zero_infinity=zero_inf,
+    )
 
 
 def _pad_ctc_features_for_tpu(
@@ -907,24 +942,34 @@ def main(argv: list[str] | None = None) -> int:
                     pq_fut.append(pool.submit(_prepare_step, 20261217 + next_step))
                 micros = cur_fut.result()
                 micro_ok = 0
+                step_loss_t = None
                 for micro_idx, (feats_c, mask_c, lbls_c) in enumerate(micros):
                     feats = mask = lbls = out = loss = None
                     try:
                         feats = feats_c.to(device=device, dtype=dtype, non_blocking=is_cuda)
                         mask = mask_c.to(device=device, non_blocking=is_cuda)
                         lbls = lbls_c.to(device=device, non_blocking=is_cuda)
-                        ac_ctx = torch.amp.autocast("cuda", dtype=dtype, enabled=True) if is_cuda else contextlib.nullcontext()
-                        with ac_ctx:
-                            out = model(input_features=feats, attention_mask=mask, labels=lbls)
-                            loss = out.loss / grad_accum
-                        if not torch.isfinite(loss):
-                            continue
-                        if scaler.is_enabled():
-                            scaler.scale(loss).backward()
-                        else:
+                        if is_tpu:
+                            out = model(input_features=feats, attention_mask=mask)
+                            loss = _compute_static_ctc_loss(model, out.logits, mask, lbls, torch) / grad_accum
                             loss.backward()
-                        micro_ok += 1
-                        running_loss += float(loss.item())
+                            micro_ok += 1
+                            det_loss = loss.detach()
+                            step_loss_t = det_loss if step_loss_t is None else (step_loss_t + det_loss)
+                            _sync_device(torch, backend)
+                        else:
+                            ac_ctx = torch.amp.autocast("cuda", dtype=dtype, enabled=True) if is_cuda else contextlib.nullcontext()
+                            with ac_ctx:
+                                out = model(input_features=feats, attention_mask=mask, labels=lbls)
+                                loss = out.loss / grad_accum
+                            if not torch.isfinite(loss):
+                                continue
+                            if scaler.is_enabled():
+                                scaler.scale(loss).backward()
+                            else:
+                                loss.backward()
+                            micro_ok += 1
+                            running_loss += float(loss.item())
                     except RuntimeError as oom_exc:
                         oom_cls = getattr(torch.cuda, "OutOfMemoryError", ())
                         if isinstance(oom_exc, oom_cls) or "out of memory" in str(oom_exc).lower():
@@ -936,6 +981,13 @@ def main(argv: list[str] | None = None) -> int:
                     finally:
                         feats = mask = lbls = out = loss = None
                 del micros
+                if is_tpu and step_loss_t is not None:
+                    step_loss_val = float(step_loss_t.item())
+                    step_loss_t = None
+                    if not math.isfinite(step_loss_val):
+                        optimizer.zero_grad(set_to_none=True)
+                        continue
+                    running_loss += step_loss_val
                 if micro_ok == 0:
                     optimizer.zero_grad(set_to_none=True)
                     continue
@@ -953,10 +1005,11 @@ def main(argv: list[str] | None = None) -> int:
                 if is_tpu:
                     _sync_device(torch, backend)
                 if ema_shadow is not None:
+                    eff_ema_decay = _ema_step_decay(ema_decay, step, resumed_step=resumed_step)
                     with torch.no_grad():
                         for nm, p_ in model.named_parameters():
                             if nm in ema_shadow:
-                                ema_shadow[nm].mul_(ema_decay).add_(p_.detach().float().cpu(), alpha=1.0 - ema_decay)
+                                ema_shadow[nm].mul_(eff_ema_decay).add_(p_.detach().float().cpu(), alpha=1.0 - eff_ema_decay)
 
                 if step % 25 == 0:
                     avg_l = running_loss / float(max(1, loss_steps))
