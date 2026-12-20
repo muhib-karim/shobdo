@@ -247,63 +247,63 @@
         {
           "metrics": {
             "ben10_dialect_test": {
-              "cer_pct": 45.44,
+              "cer_pct": 45.51,
               "n": 100,
-              "wer_pct": 83.81
+              "wer_pct": 80.77
             },
             "commonvoice_bn_test": {
-              "cer_pct": 12.4,
+              "cer_pct": 10.75,
               "n": 100,
-              "wer_pct": 33.09
+              "wer_pct": 29.75
             },
             "fleurs_bn_test": {
-              "cer_pct": 7.92,
+              "cer_pct": 7.79,
               "n": 100,
-              "wer_pct": 23.74
+              "wer_pct": 22.62
             },
             "subakko_bd_test": {
-              "cer_pct": 8.43,
+              "cer_pct": 8.22,
               "n": 100,
-              "wer_pct": 26.63
+              "wer_pct": 26.35
             },
             "subakko_noisy_5db": {
-              "cer_pct": 21.28,
+              "cer_pct": 21.12,
               "n": 100,
-              "wer_pct": 47.79
+              "wer_pct": 46.34
             }
           },
-          "step": 1250
+          "step": 1500
         }
       ],
       "latest": {
         "metrics": {
           "ben10_dialect_test": {
-            "cer_pct": 45.44,
+            "cer_pct": 45.51,
             "n": 100,
-            "wer_pct": 83.81
+            "wer_pct": 80.77
           },
           "commonvoice_bn_test": {
-            "cer_pct": 12.4,
+            "cer_pct": 10.75,
             "n": 100,
-            "wer_pct": 33.09
+            "wer_pct": 29.75
           },
           "fleurs_bn_test": {
-            "cer_pct": 7.92,
+            "cer_pct": 7.79,
             "n": 100,
-            "wer_pct": 23.74
+            "wer_pct": 22.62
           },
           "subakko_bd_test": {
-            "cer_pct": 8.43,
+            "cer_pct": 8.22,
             "n": 100,
-            "wer_pct": 26.63
+            "wer_pct": 26.35
           },
           "subakko_noisy_5db": {
-            "cer_pct": 21.28,
+            "cer_pct": 21.12,
             "n": 100,
-            "wer_pct": 47.79
+            "wer_pct": 46.34
           }
         },
-        "step": 1250
+        "step": 1500
       }
     },
     "doc/eval_metrics.json": {
@@ -843,7 +843,7 @@
       "V3-QWEN3-ASR-17B-01": 1650.0,
       "V3-W2VBERT-01-M3": 590.0
     },
-    "updated_at_utc": "2026-12-20T01:46:51Z"
+    "updated_at_utc": "2026-12-20T03:00:46Z"
   },
   "schema_version": 1
 }

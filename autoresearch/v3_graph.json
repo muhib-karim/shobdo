@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-20T01:46:51Z",
+  "updated_at_utc": "2026-12-20T03:00:46Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -1039,7 +1039,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-20T00:58:20Z",
+      "updated_at_utc": "2026-12-20T01:47:41Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3147,7 +3147,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T07:07:24Z",
-      "updated_at_utc": "2026-12-20T00:58:30Z",
+      "updated_at_utc": "2026-12-20T01:47:51Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -4214,7 +4214,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:59:37Z",
-      "updated_at_utc": "2026-12-20T01:41:03Z"
+      "updated_at_utc": "2026-12-20T02:50:35Z"
     },
     "V3-MOB-V6-02-M3": {
       "exp_id": "V3-MOB-V6-02-M3",
@@ -5463,9 +5463,23 @@
         "--source-weights",
         "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-19T20:40:58Z",
-      "updated_at_utc": "2026-12-20T00:32:11Z"
+      "updated_at_utc": "2026-12-20T03:00:46Z",
+      "crash_count": 0,
+      "primary_metric": "asr_composite_wer_pct",
+      "score": 36.206,
+      "composite_wer": 36.206,
+      "split_wers": {
+        "fleurs_bn_test": 22.62,
+        "subakko_bd_test": 26.35,
+        "subakko_noisy_5db": 46.34,
+        "ben10_dialect_test": 80.77,
+        "commonvoice_bn_test": 29.75
+      },
+      "step_or_epoch": "step_1500",
+      "gpu": "L4",
+      "elapsed_s": 8913.9
     },
     "V3-W2VBERT-01-M3-M12-M1": {
       "exp_id": "V3-W2VBERT-01-M3-M12-M1",
@@ -5737,9 +5751,9 @@
         "--corpus-repo",
         "muhib-karim/shobdo-v3-asr-corpus"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-20T00:49:41Z",
-      "updated_at_utc": "2026-12-20T01:38:16Z"
+      "updated_at_utc": "2026-12-20T01:47:11Z"
     },
     "V3-W2VBERT-01-M3-M12-M2": {
       "exp_id": "V3-W2VBERT-01-M3-M12-M2",
@@ -5799,7 +5813,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-20T01:05:18Z",
-      "updated_at_utc": "2026-12-20T01:41:13Z"
+      "updated_at_utc": "2026-12-20T02:50:45Z"
     }
   },
   "edges": [
@@ -6433,8 +6447,8 @@
     },
     "asr_qwen3::root": {
       "consecutive_discards": 0,
-      "keeps": 3,
-      "best_score": 38.55,
+      "keeps": 4,
+      "best_score": 36.206,
       "pruned": false
     },
     "asr_rescore::root": {

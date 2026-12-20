@@ -57,10 +57,10 @@
   <text x="54.0" y="372.0" font-family="monospace" font-size="12" font-weight="700" fill="#f8fafc">V5-MOB-1300H-PUSH-M2</text>
   <text x="54.0" y="392.0" font-family="monospace" font-size="11" fill="#94a3b8">asr_mobile | CRASH</text>
   <text x="54.0" y="411.0" font-family="monospace" font-size="13" font-weight="700" fill="#ef4444">score=-</text>
-  <rect x="307.0" y="348.0" width="235" height="76" rx="10" fill="#0b1224" stroke="#f59e0b" stroke-width="1.4"/>
+  <rect x="307.0" y="348.0" width="235" height="76" rx="10" fill="#0b1224" stroke="#10b981" stroke-width="1.4"/>
   <text x="319.0" y="372.0" font-family="monospace" font-size="12" font-weight="700" fill="#f8fafc">V3-QWEN3-ASR-17B-01-M5-M</text>
-  <text x="319.0" y="392.0" font-family="monospace" font-size="11" fill="#94a3b8">asr_qwen3 | running</text>
-  <text x="319.0" y="411.0" font-family="monospace" font-size="13" font-weight="700" fill="#f59e0b">score=-</text>
+  <text x="319.0" y="392.0" font-family="monospace" font-size="11" fill="#94a3b8">asr_qwen3 | KEEP</text>
+  <text x="319.0" y="411.0" font-family="monospace" font-size="13" font-weight="700" fill="#10b981">score=36.21</text>
   <rect x="572.0" y="348.0" width="235" height="76" rx="10" fill="#0b1224" stroke="#f43f5e" stroke-width="1.4"/>
   <text x="584.0" y="372.0" font-family="monospace" font-size="12" font-weight="700" fill="#f8fafc">V3-W2VBERT-01-M3-M12-M1</text>
   <text x="584.0" y="392.0" font-family="monospace" font-size="11" fill="#94a3b8">asr_w2vbert | DISCARD</text>
@@ -77,10 +77,10 @@
   <text x="319.0" y="482.0" font-family="monospace" font-size="12" font-weight="700" fill="#f8fafc">V3-SOUP-03</text>
   <text x="319.0" y="502.0" font-family="monospace" font-size="11" fill="#94a3b8">asr_soup | DISCARD</text>
   <text x="319.0" y="521.0" font-family="monospace" font-size="13" font-weight="700" fill="#f43f5e">score=32.86</text>
-  <rect x="572.0" y="458.0" width="235" height="76" rx="10" fill="#0b1224" stroke="#64748b" stroke-width="1.4"/>
+  <rect x="572.0" y="458.0" width="235" height="76" rx="10" fill="#0b1224" stroke="#f59e0b" stroke-width="1.4"/>
   <text x="584.0" y="482.0" font-family="monospace" font-size="12" font-weight="700" fill="#f8fafc">V4-ENS-EVAL-03</text>
-  <text x="584.0" y="502.0" font-family="monospace" font-size="11" fill="#94a3b8">asr_ensemble | pending</text>
-  <text x="584.0" y="521.0" font-family="monospace" font-size="13" font-weight="700" fill="#64748b">score=-</text>
+  <text x="584.0" y="502.0" font-family="monospace" font-size="11" fill="#94a3b8">asr_ensemble | running</text>
+  <text x="584.0" y="521.0" font-family="monospace" font-size="13" font-weight="700" fill="#f59e0b">score=-</text>
   <rect x="837.0" y="458.0" width="235" height="76" rx="10" fill="#0b1224" stroke="#64748b" stroke-width="1.4"/>
   <text x="849.0" y="482.0" font-family="monospace" font-size="12" font-weight="700" fill="#f8fafc">V3-W2VBERT-01-M3-M12-M2</text>
   <text x="849.0" y="502.0" font-family="monospace" font-size="11" fill="#94a3b8">asr_w2vbert | pending</text>
