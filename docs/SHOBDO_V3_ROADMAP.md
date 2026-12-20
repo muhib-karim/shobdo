@@ -1,6 +1,6 @@
 # Shobdo v3.0.0 Roadmap: Bangla Voice OS & Document/Prescription VLM
 
-> **Version:** `3.5.0` | **Telemetry Sync:** `2026-12-20 18:10 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
+> **Version:** `3.5.0` | **Telemetry Sync:** `2026-12-20 20:23 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
 
 Shobdo v2.0.0 delivers 12 offline `<30 MB` ONNX edge modalities for browser WASM, CPU, and mobile. **Shobdo v3.0.0** adds a GPU/Cloud Flagship & Offline Mobile layer (**Bangla Voice OS** + **Document/Prescription/Porcha VLM**) trained on permissive corpora with strict zero-leakage evaluation splits, shared deterministic normalization (`shobdo_norm`), and Bangladesh pharmaceutical grounding (`shobdo_v3/pharma_bd.py`), deployed live on the free HF Static Space [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio).
 
@@ -67,13 +67,13 @@ flowchart LR
 
 ### Track 1b: Shobdo-ASR-v3-Mobile Held-Out WER / CER (`muhib-karim/shobdo-v3-asr-mobile`)
 
-| Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `11000`) | Best Checkpoint WER / CER (step `9600`) | Delta (Best vs Base) |
+| Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `11200`) | Best Checkpoint WER / CER (step `9600`) | Delta (Best vs Base) |
 | :--- | :---: | :---: | :---: | :---: |
-| `fleurs_bn_test` | 115.83% / 128.66% | 20.55% / 6.34% | 19.86% / 6.30% | -95.97 pp / -122.36 pp |
-| `subakko_bd_test` | 128.17% / 120.42% | 15.11% / 4.92% | 14.47% / 4.51% | -113.70 pp / -115.91 pp |
-| `subakko_noisy_5db` | 131.09% / 126.77% | 30.45% / 11.98% | 31.77% / 12.68% | -99.32 pp / -114.09 pp |
-| `ben10_dialect_test` | 141.53% / 124.61% | 72.49% / 44.67% | 72.11% / 45.45% | -69.42 pp / -79.16 pp |
-| `commonvoice_bn_test` | 155.64% / 179.25% | 25.99% / 7.43% | 24.32% / 7.16% | -131.32 pp / -172.09 pp |
+| `fleurs_bn_test` | 115.83% / 128.66% | 19.86% / 6.31% | 19.86% / 6.30% | -95.97 pp / -122.36 pp |
+| `subakko_bd_test` | 128.17% / 120.42% | 14.43% / 4.56% | 14.47% / 4.51% | -113.70 pp / -115.91 pp |
+| `subakko_noisy_5db` | 131.09% / 126.77% | 31.50% / 12.55% | 31.77% / 12.68% | -99.32 pp / -114.09 pp |
+| `ben10_dialect_test` | 141.53% / 124.61% | 71.47% / 44.68% | 72.11% / 45.45% | -69.42 pp / -79.16 pp |
+| `commonvoice_bn_test` | 155.64% / 179.25% | 24.43% / 7.07% | 24.32% / 7.16% | -131.32 pp / -172.09 pp |
 #### Offline Exports: Shobdo-ASR-v3-Mobile (`muhib-karim/shobdo-v3-asr-mobile`)
 
 ##### One-Click Offline Mobile & Desktop Downloads (GGUF/GGML, faster-whisper CTranslate2 INT8, ONNX)
@@ -161,10 +161,10 @@ All numbers below are loaded directly from real evaluation JSON artifacts (compo
 | System / HF Repo | Best Step | Composite WER | `fleurs_bn_test` | `subakko_bd_test` | `subakko_noisy_5db` | `ben10_dialect_test` | `commonvoice_bn_test` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Shobdo-ASR-v3 Flagship (`muhib-karim/shobdo-v3-asr`) | `2400` | 32.79% | 24.54% | 21.76% | 37.23% | 73.31% | 31.84% |
-| Shobdo-ASR-v3 Mobile (`muhib-karim/shobdo-v3-asr-mobile`) | `9600` | 27.60% | 19.86% | 14.47% | 31.77% | 72.11% | 24.32% |
+| Shobdo-ASR-v3 Mobile (`muhib-karim/shobdo-v3-asr-mobile`) | `11200` | 27.45% | 19.86% | 14.43% | 31.50% | 71.47% | 24.43% |
 | Shobdo-ASR-v3 W2V-BERT 2.0 CTC (`muhib-karim/shobdo-v3-asr-ctc`) | `2401` | 39.03% | 28.25% | 31.32% | 41.51% | 79.67% | 31.94% |
 | Shobdo-ASR-v3 Qwen3-ASR-1.7B (`muhib-karim/shobdo-v3-asr-qwen`) | `3500` | 34.29% | 21.40% | 23.85% | 43.29% | 79.74% | 28.71% |
-| Shobdo-ASR-v3 ROVER Ensemble (`asr_ensemble`) | `1` | 29.85% | 20.66% | 19.98% | 33.23% | 70.93% | 25.99% |
+| Shobdo-ASR-v3 ROVER Ensemble (`asr_ensemble`) | `1` | 26.92% | 19.97% | 14.38% | 29.72% | 69.58% | 24.43% |
 | Shobdo-ASR-v3 N-best KenLM + ROVER (`asr_rescore`) | `1` | 44.45% | 37.55% | 34.09% | 43.92% | 85.22% | 33.82% |
 
 - **5-gram KenLM Rescorer (`muhib-karim/shobdo-v3-rescorer`):** order=`5`, lines=`15,000,000`, vocab=`300,000`, binary=`330.56 MB`.
