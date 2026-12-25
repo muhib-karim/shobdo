@@ -2246,20 +2246,27 @@ def main(argv: list[str] | None = None) -> int:
                                 if "mobile" in str(g_node.get("hf_repo") or "")
                                 else "results/v3/asr_export_flagship"
                             )
+                        t_meta: dict[str, Any] = {}
+                        if g_node.get("tiers"):
+                            t_meta["tiers"] = str(g_node["tiers"])
+                        if g_node.get("max_hours"):
+                            t_meta["max_hours"] = float(g_node["max_hours"])
+                        if "keep_warm" in g_node:
+                            t_meta["keep_warm"] = bool(g_node["keep_warm"])
+                        if is_exp_node:
+                            t_meta.update({"is_export": True, "tiers": "CPU-HM,CPU", "keep_warm": False})
+                        elif g_track == "asr_rescore":
+                            t_meta.update({"tiers": "CPU-HM,CPU", "keep_warm": False})
                         meta = {
                             "exp_id": str(g_node["exp_id"]),
                             "track": g_track,
                             "hf_repo": str(g_node["hf_repo"]),
                             "hf_subdir": str(g_node.get("hf_subdir") or ""),
-                            "local_dir": local_dir_fallback,
+                            "local_dir": str(g_node.get("local_dir") or local_dir_fallback),
                             "script": str(g_node["script"]),
                             "hypothesis": str(g_node.get("hypothesis") or f"Adopted live {g_node['exp_id']}"),
                             "args": list(g_node.get("args") or []),
-                            **(
-                                {"is_export": True, "tiers": "CPU-HM,CPU", "keep_warm": False}
-                                if is_exp_node
-                                else ({"tiers": "CPU-HM,CPU", "keep_warm": False} if g_track == "asr_rescore" else {})
-                            ),
+                            **t_meta,
                         }
                 if not meta:
                     meta = adopt_map.get((acct, sess)) or adopt_by_session.get(sess)
