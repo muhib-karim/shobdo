@@ -2456,15 +2456,25 @@ class TestWave7WerToZeroPush(unittest.TestCase):
         self.assertEqual(ar.MIN_CU_RESERVE, 1000.0)
         self.assertEqual(launch.MIN_RESERVE_FLOOR_CU, 1000.0)
         old = os.environ.pop("SHOBDO_MIN_CU_RESERVE", None)
+        old_vms = os.environ.pop("SHOBDO_MAX_CONCURRENT_VMS", None)
         try:
             self.assertEqual(ar._env_float("SHOBDO_MIN_CU_RESERVE", 1000.0), 1000.0)
             os.environ["SHOBDO_MIN_CU_RESERVE"] = "90"
             self.assertEqual(ar._env_float("SHOBDO_MIN_CU_RESERVE", 1000.0), 90.0)
+            self.assertEqual(launch._effective_max_vms(8), 8)
+            self.assertEqual(launch._effective_max_vms(16), 8)
+            os.environ["SHOBDO_MAX_CONCURRENT_VMS"] = "10"
+            self.assertEqual(launch._effective_max_vms(10), 10)
+            self.assertEqual(launch._effective_max_vms(20), 10)
         finally:
             if old is None:
                 os.environ.pop("SHOBDO_MIN_CU_RESERVE", None)
             else:
                 os.environ["SHOBDO_MIN_CU_RESERVE"] = old
+            if old_vms is None:
+                os.environ.pop("SHOBDO_MAX_CONCURRENT_VMS", None)
+            else:
+                os.environ["SHOBDO_MAX_CONCURRENT_VMS"] = old_vms
 
 
 if __name__ == "__main__":

@@ -103,13 +103,25 @@ def _run_colab_preflight(
     return last_res
 
 
+def _effective_max_vms(requested: int) -> int:
+    """Honor SHOBDO_MAX_CONCURRENT_VMS (default 8) while clamping the requested VM cap."""
+    env_raw = os.environ.get("SHOBDO_MAX_CONCURRENT_VMS", "").strip()
+    limit = 8
+    if env_raw:
+        try:
+            limit = max(1, min(16, int(float(env_raw))))
+        except ValueError:
+            limit = 8
+    return max(1, min(limit, int(requested)))
+
+
 def check_fleet_safety(
     config_path: Path | None = None,
     cfg_dir: Path | None = None,
     max_vms: int = MAX_TOTAL_SHOBDO_VMS,
 ) -> tuple[float, list[str]]:
     """Enforce >= 1000 CU reserve floor and <= max_vms (default 7) active shobdo-* sessions across both accounts."""
-    cap = min(8, max(1, int(max_vms)))
+    cap = _effective_max_vms(max_vms)
     acc_res = _run_colab_preflight(["colab", "accounts"], env=_colab_env())
     acc_out = acc_res.stdout + "\n" + acc_res.stderr
     m = re.search(r"TOTAL:\s*([0-9]+(?:\.[0-9]+)?)\s*CU", acc_out)
@@ -252,15 +264,19 @@ def _cleanup_timed_out_orphans(
     before_eps: set[str],
     cfg_dir: Path,
     env: dict[str, str],
-    settle_s: float = 15.0,
+    settle_s: float = 30.0,
 ) -> list[str]:
     """Stop any newly appeared endpoint left orphaned after a timed-out `colab new`."""
     if settle_s > 0:
         time.sleep(settle_s)
     variant = _tier_variant(tier)
-    after_eps = _list_account_endpoints(account, env, variant=variant)
+    after_eps = _list_account_endpoints(account, env, variant=None)
     known_eps = set(_load_fleet_endpoint_map(cfg_dir).keys())
-    orphans = sorted(after_eps - set(before_eps) - known_eps)
+    want_prefix = "tpu-" if variant == "TPU" else ("gpu-" if variant == "GPU" else "m-s-")
+    orphans = sorted(
+        ep for ep in (after_eps - set(before_eps) - known_eps)
+        if ep.startswith(want_prefix)
+    )
     cleaned: list[str] = []
     for ep in orphans:
         subprocess.run(
@@ -427,14 +443,14 @@ def main() -> int:
     p.add_argument("--out-dir", required=True, type=Path)
     p.add_argument("--max-hours", type=float, default=6.0)
     p.add_argument("--poll-interval", type=float, default=DEFAULT_POLL_INTERVAL_S, help="Seconds between remote log polls (default: 60, minimum: 30)")
-    p.add_argument("--max-vms", type=int, default=MAX_TOTAL_SHOBDO_VMS, help="Max active shobdo-* VMs across both accounts (hard-capped at 8).")
+    p.add_argument("--max-vms", type=int, default=MAX_TOTAL_SHOBDO_VMS, help="Max active shobdo-* VMs across both accounts (capped by SHOBDO_MAX_CONCURRENT_VMS, default 8).")
     p.add_argument("--reuse-existing", action="store_true", help="Reuse live existing session from cfg if responsive.")
     p.add_argument("--attach-existing", action="store_true", help="Attach cleanly to an already-running remote /content/v3_run.pid without interrupting or overwriting it.")
     p.add_argument("--keep-warm", action="store_true", help="Keep Colab VM running on clean exit (rc=0) for immediate warm reuse by the next job.")
     p.add_argument("--stall-minutes", type=float, default=45.0, help="Stop and fail if remote log emits zero new bytes for this many minutes (0 disables).")
     p.add_argument("extra_args", nargs=argparse.REMAINDER)
     args = p.parse_args()
-    max_vms = min(8, max(1, args.max_vms))
+    max_vms = _effective_max_vms(args.max_vms)
 
     extra = list(args.extra_args)
     if extra and extra[0] == "--":
@@ -529,7 +545,7 @@ def main() -> int:
             alloc_summary: list[str] = []
             for tier in _expand_tier_list(args.tiers):
                 flags, tmo = _tier_flags(tier)
-                before_eps = _list_account_endpoints(args.account, env, variant=_tier_variant(tier))
+                before_eps = _list_account_endpoints(args.account, env, variant=None)
                 tier_env = _tier_alloc_env(env, tier, tmo)
                 print(f"[v3-launch] Trying {args.account}/{args.session} tier={tier} (timeout={tmo}s)...", flush=True)
                 res = subprocess.run(

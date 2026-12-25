@@ -1519,12 +1519,16 @@ def _prefers_cpu_tier(spec: dict[str, Any]) -> bool:
 def _prefers_tpu_tier(spec: dict[str, Any]) -> bool:
     if _prefers_cpu_tier(spec):
         return False
+    if os.environ.get("SHOBDO_DISABLE_TPU", "").strip().lower() in ("1", "true", "yes"):
+        return False
     tiers = [t.strip().upper() for t in str(spec.get("tiers") or "").split(",") if t.strip()]
     return any(t in ("V5E1", "V6E1", "TPU") for t in tiers)
 
 
 def _is_tpu_capable_spec(spec: dict[str, Any]) -> bool:
     if _prefers_cpu_tier(spec):
+        return False
+    if os.environ.get("SHOBDO_DISABLE_TPU", "").strip().lower() in ("1", "true", "yes"):
         return False
     # TPU full-FT collapses on Whisper-large/medium (XLA bf16 eval); keep full-FT on CUDA/bf16 GPUs.
     if _is_full_finetune_spec(spec):
@@ -2128,6 +2132,7 @@ def _queue_priority_key(spec: dict[str, Any]) -> int:
 def main(argv: list[str] | None = None) -> int:
     from scripts.v3.research_graph import _seed_v6_catalog
 
+    global MAX_CONCURRENT_VMS, MAX_PER_ACCOUNT
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--adopt-active", action="store_true", help="Attach non-disruptively to live shobdo-* VMs first.")
     p.add_argument("--max-experiments", type=int, default=24)
@@ -2147,6 +2152,8 @@ def main(argv: list[str] | None = None) -> int:
         help="Write LOW_CU_ALERT.json when total CU falls to or below this threshold (env SHOBDO_LOW_CU_ALERT).",
     )
     args = p.parse_args(argv)
+    MAX_CONCURRENT_VMS = max(1, min(16, int(_env_float("SHOBDO_MAX_CONCURRENT_VMS", MAX_CONCURRENT_VMS))))
+    MAX_PER_ACCOUNT = max(1, min(8, int(_env_float("SHOBDO_MAX_PER_ACCOUNT", MAX_PER_ACCOUNT))))
     min_cu_reserve = max(0.0, float(args.min_cu_reserve))
     low_cu_alert_thresh = max(0.0, float(args.low_cu_alert))
 

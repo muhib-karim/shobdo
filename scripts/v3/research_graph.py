@@ -1950,6 +1950,106 @@ def propose_next_experiments(
                     ],
                 })
 
+            w7_mob_noise_sw = (
+                "subakko=0.22,ben10=0.14,shrutilipi=0.12,telecom=0.09,banglish=0.09,"
+                "common_voice=0.05,kathbath=0.10,rasa=0.05,indicvoices_r=0.10,vaani=0.10,"
+                "fleurs_train=0.03,fleurs_r=0.02,yodas31=0.15,vaani_ext=0.10,indicvoices=0.08"
+            )
+            if (
+                str((nodes.get("V5-MOB-1300H-PUSH-M7") or {}).get("status") or "") == "KEEP"
+                and "V7-MOB-NOISE-02" not in done_or_queued
+                and not families.get("asr_mobile::challengers/v7_mobile_noise", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V7-MOB-NOISE-02",
+                    "parent_id": "V5-MOB-1300H-PUSH-M7",
+                    "track": "asr_mobile",
+                    "preferred_account": "muhib",
+                    "session_prefix": "shobdo-v7-mob-noise",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+                    "hf_subdir": "challengers/v7_mobile_noise",
+                    "local_dir": "results/v3/v7-mob-noise-02",
+                    "script": "scripts/v3/train_asr_v3.py",
+                    "tiers": "T4-HM,T4,L4",
+                    "max_hours": 4.0,
+                    "model_size_mb": 185.0,
+                    "mutation": "wave7_mobile_heavy_noise_specialist",
+                    "hypothesis": "Heavy-noise/telephony Whisper-small specialist warm-started from the 16.98% mobile incumbent for noisy-split gains and ROVER diversity",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
+                        "--hf-subdir", "challengers/v7_mobile_noise",
+                        "--warm-start-root",
+                        "--base-model", "openai/whisper-small",
+                        "--full-finetune",
+                        "--max-steps", "26000",
+                        "--max-minutes", "200",
+                        "--eval-every", "400",
+                        "--lr", "8.00e-06",
+                        "--model-dropout", "0.10",
+                        "--speed-perturb-prob", "0.30",
+                        "--pack-audio-prob", "0.30",
+                        "--ema-decay", "0.999",
+                        "--chunk-eval-sec", "29.0",
+                        "--specaug-prob", "0.60",
+                        "--label-smoothing", "0.03",
+                        "--eval-beams", "4",
+                        "--noise-prob", "0.32",
+                        "--skip-initial-eval",
+                        "--source-weights", w7_mob_noise_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+
+            w7_mob_yodas_sw = (
+                "yodas31=0.26,vaani_ext=0.18,subakko=0.16,shrutilipi=0.12,ben10=0.10,"
+                "kathbath=0.10,indicvoices_r=0.08,common_voice=0.05,rasa=0.05,telecom=0.04,"
+                "fleurs_train=0.03,fleurs_r=0.02,vaani=0.08,banglish=0.03,indicvoices=0.08"
+            )
+            if (
+                str((nodes.get("V5-MOB-1300H-PUSH-M7") or {}).get("status") or "") == "KEEP"
+                and "V7-MOB-YODAS-03" not in done_or_queued
+                and not families.get("asr_mobile::challengers/v7_mobile_yodas", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V7-MOB-YODAS-03",
+                    "parent_id": "V5-MOB-1300H-PUSH-M7",
+                    "track": "asr_mobile",
+                    "preferred_account": "karim",
+                    "session_prefix": "shobdo-v7-mob-yodas",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+                    "hf_subdir": "challengers/v7_mobile_yodas",
+                    "local_dir": "results/v3/v7-mob-yodas-03",
+                    "script": "scripts/v3/train_asr_v3.py",
+                    "tiers": "T4-HM,T4,L4",
+                    "max_hours": 4.0,
+                    "model_size_mb": 185.0,
+                    "mutation": "wave7_mobile_yodas31_heavy_specialist",
+                    "hypothesis": "YODAS 3.1 + Vaani-ext dominant Whisper-small specialist warm-started from the 16.98% mobile incumbent",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
+                        "--hf-subdir", "challengers/v7_mobile_yodas",
+                        "--warm-start-root",
+                        "--base-model", "openai/whisper-small",
+                        "--full-finetune",
+                        "--max-steps", "30000",
+                        "--max-minutes", "200",
+                        "--eval-every", "400",
+                        "--lr", "7.00e-06",
+                        "--model-dropout", "0.09",
+                        "--speed-perturb-prob", "0.25",
+                        "--pack-audio-prob", "0.30",
+                        "--ema-decay", "0.999",
+                        "--chunk-eval-sec", "29.0",
+                        "--specaug-prob", "0.55",
+                        "--label-smoothing", "0.03",
+                        "--eval-beams", "4",
+                        "--noise-prob", "0.22",
+                        "--skip-initial-eval",
+                        "--source-weights", w7_mob_yodas_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+
             w7_sw = (
                 "subakko=0.20,kathbath=0.13,indicvoices_r=0.12,vaani=0.12,shrutilipi=0.14,"
                 "ben10=0.14,rasa=0.05,common_voice=0.04,telecom=0.03,fleurs_train=0.02,"
@@ -2000,6 +2100,96 @@ def propose_next_experiments(
                 })
 
             if (
+                str((nodes.get("V6-CORPUS-YODAS-2500H") or {}).get("status") or "") == "KEEP"
+                and "V7-FLAG-BEN10-LORA-01" not in done_or_queued
+                and not families.get("asr_flagship::challengers/asr_v7_ben10_lora", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V7-FLAG-BEN10-LORA-01",
+                    "parent_id": "V3-ASR-ROOT-V6-M1-M2-M1",
+                    "track": "asr_flagship",
+                    "preferred_account": "karim",
+                    "session_prefix": "shobdo-v7-flag-ben10",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr",
+                    "hf_subdir": "challengers/asr_v7_ben10_lora",
+                    "local_dir": "results/v3/v7-flagship-ben10-lora",
+                    "script": "scripts/v3/train_asr_v3.py",
+                    "tiers": "T4-HM,T4,L4,G4,A100",
+                    "max_hours": 4.0,
+                    "model_size_mb": 1550.0,
+                    "mutation": "wave7_flagship_lora_ben10_push",
+                    "hypothesis": "Warm-start flagship LoRA r=64 + embeddings on dialect-heavy weights from the 32.79% incumbent",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                        "--hf-subdir", "challengers/asr_v7_ben10_lora",
+                        "--base-model", "openai/whisper-large-v3-turbo",
+                        "--lora-r", "64",
+                        "--lora-train-embeddings",
+                        "--warm-start-root",
+                        "--max-steps", "10000",
+                        "--max-minutes", "200",
+                        "--eval-every", "400",
+                        "--lr", "1.80e-05",
+                        "--speed-perturb-prob", "0.25",
+                        "--pack-audio-prob", "0.30",
+                        "--ema-decay", "0.999",
+                        "--chunk-eval-sec", "29.0",
+                        "--specaug-prob", "0.50",
+                        "--label-smoothing", "0.03",
+                        "--eval-beams", "4",
+                        "--noise-prob", "0.24",
+                        "--skip-initial-eval",
+                        "--source-weights", w7_ben10_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+
+            if (
+                str((nodes.get("V6-CORPUS-YODAS-2500H") or {}).get("status") or "") == "KEEP"
+                and "V7-FLAG-YODAS-LORA-02" not in done_or_queued
+                and not families.get("asr_flagship::challengers/asr_v7_yodas_lora", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V7-FLAG-YODAS-LORA-02",
+                    "parent_id": "V3-ASR-ROOT-V6-M1-M2-M1",
+                    "track": "asr_flagship",
+                    "preferred_account": "muhib",
+                    "session_prefix": "shobdo-v7-flag-yodas",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr",
+                    "hf_subdir": "challengers/asr_v7_yodas_lora",
+                    "local_dir": "results/v3/v7-flagship-yodas-lora",
+                    "script": "scripts/v3/train_asr_v3.py",
+                    "tiers": "T4-HM,T4,L4,G4,A100",
+                    "max_hours": 4.0,
+                    "model_size_mb": 1550.0,
+                    "mutation": "wave7_flagship_lora_yodas31_push",
+                    "hypothesis": "Warm-start flagship LoRA r=64 + embeddings on YODAS 3.1 / Vaani-ext heavy weights",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                        "--hf-subdir", "challengers/asr_v7_yodas_lora",
+                        "--base-model", "openai/whisper-large-v3-turbo",
+                        "--lora-r", "64",
+                        "--lora-train-embeddings",
+                        "--warm-start-root",
+                        "--max-steps", "12000",
+                        "--max-minutes", "200",
+                        "--eval-every", "400",
+                        "--lr", "2.00e-05",
+                        "--speed-perturb-prob", "0.25",
+                        "--pack-audio-prob", "0.30",
+                        "--ema-decay", "0.999",
+                        "--chunk-eval-sec", "29.0",
+                        "--specaug-prob", "0.50",
+                        "--label-smoothing", "0.03",
+                        "--eval-beams", "4",
+                        "--noise-prob", "0.22",
+                        "--skip-initial-eval",
+                        "--source-weights", w7_mob_yodas_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+
+            if (
                 str((nodes.get("V6-ENS-SUPER-05") or {}).get("status") or "") == "CRASH"
                 and "V7-ENS-SUPER-06" not in done_or_queued
                 and not families.get("asr_ensemble::root", {}).get("pruned")
@@ -2014,7 +2204,7 @@ def propose_next_experiments(
                     "hf_subdir": "",
                     "local_dir": "results/v3/asr_ensemble",
                     "script": "scripts/v3/model_soup_v3.py",
-                    "tiers": "L4,G4,A100",
+                    "tiers": "L4,G4,A100,T4-HM,T4",
                     "max_hours": 3.6,
                     "model_size_mb": 4200.0,
                     "mutation": "wave7_rover_ensemble_stall_fix",
