@@ -2372,5 +2372,90 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertEqual(payload["repo_id"], "muhib-karim/shobdo-v3-asr-mobile")
 
 
+class TestWave7WerToZeroPush(unittest.TestCase):
+    def test_wave7_proposals_gate_corpus_continuation_and_new_pushes(self) -> None:
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_wave7")
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_wave7")
+        graph = {
+            "nodes": {
+                "V4-CORPUS-GATED-1500H": {"exp_id": "V4-CORPUS-GATED-1500H", "track": "asr_corpus", "status": "KEEP"},
+                "V6-CORPUS-YODAS-2500H": {"exp_id": "V6-CORPUS-YODAS-2500H", "track": "asr_corpus", "status": "KEEP"},
+                "V5-MOB-1300H-PUSH-M7": {"exp_id": "V5-MOB-1300H-PUSH-M7", "track": "asr_mobile", "status": "KEEP"},
+                "V5-ENS-EVAL-04": {"exp_id": "V5-ENS-EVAL-04", "track": "asr_ensemble", "status": "KEEP"},
+                "V6-ENS-SUPER-05": {"exp_id": "V6-ENS-SUPER-05", "track": "asr_ensemble", "status": "CRASH"},
+            },
+            "edges": [],
+            "families": {},
+        }
+        props = {
+            p["exp_id"]: p
+            for p in rg.propose_next_experiments(graph, active_ids=set(), pending_ids=set(), corpus_ready=True)
+        }
+        for eid in (
+            "V7-CORPUS-YODAS-1850H",
+            "V7-MOB-1426H-APEX-01",
+            "V7-MOB-BEN10-01",
+            "V7-FLAG-CUDA-FULL-01",
+            "V7-ENS-SUPER-06",
+        ):
+            self.assertIn(eid, props)
+            self.assertEqual(ar._queue_priority_key({"exp_id": eid}), 0)
+        self.assertNotIn("V7-CORPUS-YODAS-2200H", props)
+        y_args = props["V7-CORPUS-YODAS-1850H"]["args"]
+        self.assertEqual(y_args[y_args.index("--yodas31-start-shard") + 1], "8")
+        self.assertEqual(y_args[y_args.index("--vaani-ext-start-shard") + 1], "420")
+        self.assertEqual(props["V7-CORPUS-YODAS-1850H"]["tiers"], "CPU-HM,CPU")
+        self.assertIn("--full-finetune", props["V7-FLAG-CUDA-FULL-01"]["args"])
+        self.assertEqual(props["V7-FLAG-CUDA-FULL-01"]["tiers"], "A100,L4")
+        self.assertIn("--warm-start-root", props["V7-MOB-BEN10-01"]["args"])
+
+        graph["nodes"]["V7-CORPUS-YODAS-1850H"] = {
+            "exp_id": "V7-CORPUS-YODAS-1850H",
+            "track": "asr_corpus",
+            "status": "KEEP",
+        }
+        props2 = {
+            p["exp_id"]: p
+            for p in rg.propose_next_experiments(graph, active_ids=set(), pending_ids=set(), corpus_ready=True)
+        }
+        self.assertIn("V7-CORPUS-YODAS-2200H", props2)
+        self.assertNotIn("V7-CORPUS-YODAS-2500H", props2)
+        y2 = props2["V7-CORPUS-YODAS-2200H"]["args"]
+        self.assertEqual(y2[y2.index("--yodas31-start-shard") + 1], "20")
+
+    def test_wave7_mobile_challenger_promotes_on_new_best(self) -> None:
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_wave7_promote")
+        spec = {
+            "exp_id": "V7-MOB-BEN10-01",
+            "track": "asr_mobile",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+            "hf_subdir": "challengers/v7_mobile_ben10",
+        }
+        better = {"history": [{"step": 400, "metrics": {"fleurs_bn_test": {"wer_pct": 18.0}, "subakko_bd_test": {"wer_pct": 13.5}}}]}
+        out = ar.evaluate_experiment_outcome(spec, better, None, 16.98, rc=0)
+        self.assertEqual(out["status"], "KEEP")
+        self.assertTrue(out["promote"])
+        worse = {"history": [{"step": 400, "metrics": {"fleurs_bn_test": {"wer_pct": 19.0}, "subakko_bd_test": {"wer_pct": 15.0}}}]}
+        out_w = ar.evaluate_experiment_outcome(spec, worse, None, 16.98, rc=0)
+        self.assertEqual(out_w["status"], "DISCARD")
+        self.assertFalse(out_w["promote"])
+
+    def test_wave7_env_float_override_keeps_safe_floor_defaults(self) -> None:
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_wave7_env")
+        launch = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_wave7_env")
+        self.assertEqual(ar.MIN_CU_RESERVE, 1000.0)
+        self.assertEqual(launch.MIN_RESERVE_FLOOR_CU, 1000.0)
+        old = os.environ.pop("SHOBDO_MIN_CU_RESERVE", None)
+        try:
+            self.assertEqual(ar._env_float("SHOBDO_MIN_CU_RESERVE", 1000.0), 1000.0)
+            os.environ["SHOBDO_MIN_CU_RESERVE"] = "90"
+            self.assertEqual(ar._env_float("SHOBDO_MIN_CU_RESERVE", 1000.0), 90.0)
+        finally:
+            if old is None:
+                os.environ.pop("SHOBDO_MIN_CU_RESERVE", None)
+            else:
+                os.environ["SHOBDO_MIN_CU_RESERVE"] = old
+
+
 if __name__ == "__main__":
     unittest.main()

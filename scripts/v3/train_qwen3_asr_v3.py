@@ -806,6 +806,15 @@ def main(argv: list[str] | None = None) -> int:
         save_dir = ckpt_dir / "latest"
         shutil.rmtree(save_dir, ignore_errors=True)
         save_dir.mkdir(parents=True, exist_ok=True)
+        # Qwen3-ASR ships generation_config temp=1e-6 with do_sample=False; newer transformers
+        # rejects that combination on save_pretrained. Unset temperature for greedy saving.
+        _qgc = getattr(model, "generation_config", None)
+        if _qgc is not None:
+            try:
+                if not bool(getattr(_qgc, "do_sample", False)) and getattr(_qgc, "temperature", None) is not None:
+                    _qgc.temperature = None
+            except Exception:
+                pass
         model.save_pretrained(save_dir)
         processor.save_pretrained(save_dir)
         (save_dir / "eval_metrics.json").write_text(m_json, encoding="utf-8")

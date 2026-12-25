@@ -1713,6 +1713,7 @@ def propose_next_experiments(
             if (
                 str((nodes.get("V6-GER-HARVEST-REAL-01") or {}).get("status") or "") == "KEEP"
                 and "V6-GER-REAL-01" not in done_or_queued
+                and str((nodes.get("V6-GER-REAL-01") or {}).get("status") or "") != "CRASH"
                 and not families.get("asr_ger::ger_qwen3_06b_real", {}).get("pruned")
             ):
                 proposals.append({
@@ -1741,6 +1742,285 @@ def propose_next_experiments(
                         "--lr", "1.2e-4",
                         "--lora-r", "32",
                         "--max-gec-rows", "80000",
+                    ],
+                })
+
+            # 0e. Wave-7 "WER-to-Zero" push: continue YODAS3.1/Vaani corpus to ~2,000h+,
+            # push mobile/ flagship on the full corpus, and repair the 5-family ROVER ensemble.
+            v7_corpus_base_args = [
+                "--target-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                "--append-existing",
+                "--reuse-existing-eval",
+                "--max-subak-shards", "0",
+                "--max-shrutilipi", "0",
+                "--max-cv", "0",
+                "--max-ben10", "0",
+                "--max-telecom", "0",
+                "--max-banglish", "0",
+                "--max-indictts", "0",
+            ]
+            if (
+                str((nodes.get("V6-CORPUS-YODAS-2500H") or {}).get("status") or "") == "KEEP"
+                and "V7-CORPUS-YODAS-1850H" not in done_or_queued
+                and not families.get("asr_corpus::root", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V7-CORPUS-YODAS-1850H",
+                    "parent_id": "V6-CORPUS-YODAS-2500H",
+                    "track": "asr_corpus",
+                    "preferred_account": "karim",
+                    "session_prefix": "shobdo-v7-corpus-1850h",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+                    "hf_subdir": "",
+                    "local_dir": "results/v3/asr_corpus",
+                    "script": "scripts/v3/pack_asr_corpus_v3.py",
+                    "tiers": "CPU-HM,CPU",
+                    "keep_warm": False,
+                    "max_hours": 6.0,
+                    "mutation": "wave7_corpus_yodas31_part1_vaani_ext_rem",
+                    "hypothesis": "Continue YODAS 3.1 bn shards 8-19 and remaining Vaani-ext shards 420-753 to push the clean-room Bangla corpus past 1,700h",
+                    "args": [
+                        *v7_corpus_base_args,
+                        "--max-yodas31", "400000",
+                        "--max-yodas31-shards", "12",
+                        "--yodas31-start-shard", "8",
+                        "--yodas31-max-minutes", "200",
+                        "--max-vaani-ext", "100000",
+                        "--vaani-ext-start-shard", "420",
+                        "--max-vaani-ext-shards", "334",
+                        "--vaani-ext-max-minutes", "75",
+                    ],
+                })
+            if (
+                str((nodes.get("V7-CORPUS-YODAS-1850H") or {}).get("status") or "") == "KEEP"
+                and "V7-CORPUS-YODAS-2200H" not in done_or_queued
+                and not families.get("asr_corpus::root", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V7-CORPUS-YODAS-2200H",
+                    "parent_id": "V7-CORPUS-YODAS-1850H",
+                    "track": "asr_corpus",
+                    "preferred_account": "karim",
+                    "session_prefix": "shobdo-v7-corpus-2200h",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+                    "hf_subdir": "",
+                    "local_dir": "results/v3/asr_corpus",
+                    "script": "scripts/v3/pack_asr_corpus_v3.py",
+                    "tiers": "CPU-HM,CPU",
+                    "keep_warm": False,
+                    "max_hours": 5.0,
+                    "mutation": "wave7_corpus_yodas31_part2",
+                    "hypothesis": "Continue YODAS 3.1 bn shards 20-31 for an additional ~300 clean-room Bangla hours",
+                    "args": [
+                        *v7_corpus_base_args,
+                        "--max-yodas31", "600000",
+                        "--max-yodas31-shards", "12",
+                        "--yodas31-start-shard", "20",
+                        "--yodas31-max-minutes", "210",
+                    ],
+                })
+            if (
+                str((nodes.get("V7-CORPUS-YODAS-2200H") or {}).get("status") or "") == "KEEP"
+                and "V7-CORPUS-YODAS-2500H" not in done_or_queued
+                and not families.get("asr_corpus::root", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V7-CORPUS-YODAS-2500H",
+                    "parent_id": "V7-CORPUS-YODAS-2200H",
+                    "track": "asr_corpus",
+                    "preferred_account": "karim",
+                    "session_prefix": "shobdo-v7-corpus-2500h",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+                    "hf_subdir": "",
+                    "local_dir": "results/v3/asr_corpus",
+                    "script": "scripts/v3/pack_asr_corpus_v3.py",
+                    "tiers": "CPU-HM,CPU",
+                    "keep_warm": False,
+                    "max_hours": 5.0,
+                    "mutation": "wave7_corpus_yodas31_part3",
+                    "hypothesis": "Finish remaining YODAS 3.1 bn shards 32-40 and take the clean-room Bangla corpus to ~2,500h",
+                    "args": [
+                        *v7_corpus_base_args,
+                        "--max-yodas31", "800000",
+                        "--max-yodas31-shards", "9",
+                        "--yodas31-start-shard", "32",
+                        "--yodas31-max-minutes", "200",
+                    ],
+                })
+
+            w7_mob_sw = (
+                "subakko=0.20,kathbath=0.13,indicvoices_r=0.12,vaani=0.12,shrutilipi=0.14,"
+                "ben10=0.16,rasa=0.05,common_voice=0.04,telecom=0.03,fleurs_train=0.02,"
+                "fleurs_r=0.01,yodas31=0.15,vaani_ext=0.10,indicvoices=0.12"
+            )
+            if (
+                str((nodes.get("V5-MOB-1300H-PUSH-M7") or {}).get("status") or "") == "KEEP"
+                and "V7-MOB-1426H-APEX-01" not in done_or_queued
+                and not families.get("asr_mobile::root", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V7-MOB-1426H-APEX-01",
+                    "parent_id": "V5-MOB-1300H-PUSH-M7",
+                    "track": "asr_mobile",
+                    "preferred_account": "muhib",
+                    "session_prefix": "shobdo-v7-mob-apex",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+                    "hf_subdir": "",
+                    "local_dir": "results/v3/v7-mob-1426h-apex-01",
+                    "script": "scripts/v3/train_asr_v3.py",
+                    "tiers": "T4-HM,T4,L4",
+                    "max_hours": 4.0,
+                    "model_size_mb": 185.0,
+                    "mutation": "wave7_mobile_1426h_apex",
+                    "hypothesis": "Continue Whisper-small full FT from 16.98% incumbent on the 1,426h YODAS/Vaani corpus with dialect/heavy-augmentation sampling",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
+                        "--base-model", "openai/whisper-small",
+                        "--full-finetune",
+                        "--max-steps", "36000",
+                        "--max-minutes", "200",
+                        "--eval-every", "400",
+                        "--lr", "7.50e-06",
+                        "--model-dropout", "0.08",
+                        "--speed-perturb-prob", "0.25",
+                        "--pack-audio-prob", "0.30",
+                        "--ema-decay", "0.999",
+                        "--chunk-eval-sec", "29.0",
+                        "--specaug-prob", "0.55",
+                        "--label-smoothing", "0.03",
+                        "--eval-beams", "4",
+                        "--noise-prob", "0.22",
+                        "--skip-initial-eval",
+                        "--source-weights", w7_mob_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+
+            w7_ben10_sw = (
+                "ben10=0.28,subakko=0.18,kathbath=0.14,indicvoices_r=0.10,vaani=0.12,"
+                "shrutilipi=0.12,rasa=0.08,common_voice=0.07,telecom=0.05,banglish=0.06,"
+                "fleurs_train=0.03,fleurs_r=0.02,yodas31=0.12,vaani_ext=0.10,indicvoices=0.10"
+            )
+            if (
+                str((nodes.get("V5-MOB-1300H-PUSH-M7") or {}).get("status") or "") == "KEEP"
+                and "V7-MOB-BEN10-01" not in done_or_queued
+                and not families.get("asr_mobile::challengers/v7_mobile_ben10", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V7-MOB-BEN10-01",
+                    "parent_id": "V5-MOB-1300H-PUSH-M7",
+                    "track": "asr_mobile",
+                    "preferred_account": "karim",
+                    "session_prefix": "shobdo-v7-mob-ben10",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+                    "hf_subdir": "challengers/v7_mobile_ben10",
+                    "local_dir": "results/v3/v7-mob-ben10-01",
+                    "script": "scripts/v3/train_asr_v3.py",
+                    "tiers": "T4-HM,T4,L4",
+                    "max_hours": 4.0,
+                    "model_size_mb": 185.0,
+                    "mutation": "wave7_mobile_ben10_specialist",
+                    "hypothesis": "Dialect/heavy-noise Whisper-small specialist warm-started from the 16.98% mobile incumbent for ROVER diversity and ben10 gains",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
+                        "--hf-subdir", "challengers/v7_mobile_ben10",
+                        "--warm-start-root",
+                        "--base-model", "openai/whisper-small",
+                        "--full-finetune",
+                        "--max-steps", "24000",
+                        "--max-minutes", "200",
+                        "--eval-every", "400",
+                        "--lr", "9.00e-06",
+                        "--model-dropout", "0.10",
+                        "--speed-perturb-prob", "0.28",
+                        "--pack-audio-prob", "0.30",
+                        "--ema-decay", "0.999",
+                        "--chunk-eval-sec", "29.0",
+                        "--specaug-prob", "0.55",
+                        "--label-smoothing", "0.03",
+                        "--eval-beams", "4",
+                        "--noise-prob", "0.25",
+                        "--skip-initial-eval",
+                        "--source-weights", w7_ben10_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+
+            w7_sw = (
+                "subakko=0.20,kathbath=0.13,indicvoices_r=0.12,vaani=0.12,shrutilipi=0.14,"
+                "ben10=0.14,rasa=0.05,common_voice=0.04,telecom=0.03,fleurs_train=0.02,"
+                "fleurs_r=0.01,yodas31=0.15,vaani_ext=0.10,indicvoices=0.12"
+            )
+            if (
+                str((nodes.get("V6-CORPUS-YODAS-2500H") or {}).get("status") or "") == "KEEP"
+                and "V7-FLAG-CUDA-FULL-01" not in done_or_queued
+                and not families.get("asr_flagship::challengers/asr_v7_turbo_full_cuda", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V7-FLAG-CUDA-FULL-01",
+                    "parent_id": "V3-ASR-ROOT-V6-M1-M2-M1",
+                    "track": "asr_flagship",
+                    "preferred_account": "muhib",
+                    "session_prefix": "shobdo-v7-flag-cuda",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr",
+                    "hf_subdir": "challengers/asr_v7_turbo_full_cuda",
+                    "local_dir": "results/v3/v7-flagship-cuda-full",
+                    "script": "scripts/v3/train_asr_v3.py",
+                    "tiers": "A100,L4",
+                    "max_hours": 4.0,
+                    "model_size_mb": 1550.0,
+                    "mutation": "wave7_flagship_full_ft_cuda",
+                    "hypothesis": "Whisper-large-v3-turbo full fine-tune on CUDA (bf16, 8-bit AdamW, grad-ckpt, lr 1e-5) after TPU full-FT collapses",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                        "--hf-subdir", "challengers/asr_v7_turbo_full_cuda",
+                        "--base-model", "openai/whisper-large-v3-turbo",
+                        "--full-finetune",
+                        "--max-steps", "16000",
+                        "--max-minutes", "200",
+                        "--eval-every", "500",
+                        "--lr", "1.00e-05",
+                        "--model-dropout", "0.06",
+                        "--speed-perturb-prob", "0.25",
+                        "--pack-audio-prob", "0.30",
+                        "--ema-decay", "0.999",
+                        "--chunk-eval-sec", "29.0",
+                        "--specaug-prob", "0.50",
+                        "--label-smoothing", "0.03",
+                        "--eval-beams", "4",
+                        "--noise-prob", "0.22",
+                        "--skip-initial-eval",
+                        "--source-weights", w7_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+
+            if (
+                str((nodes.get("V6-ENS-SUPER-05") or {}).get("status") or "") == "CRASH"
+                and "V7-ENS-SUPER-06" not in done_or_queued
+                and not families.get("asr_ensemble::root", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V7-ENS-SUPER-06",
+                    "parent_id": "V6-ENS-SUPER-05",
+                    "track": "asr_ensemble",
+                    "preferred_account": "muhib",
+                    "session_prefix": "shobdo-v7-ens-super",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr",
+                    "hf_subdir": "",
+                    "local_dir": "results/v3/asr_ensemble",
+                    "script": "scripts/v3/model_soup_v3.py",
+                    "tiers": "L4,A100",
+                    "max_hours": 3.6,
+                    "model_size_mb": 4200.0,
+                    "mutation": "wave7_rover_ensemble_stall_fix",
+                    "hypothesis": "Repair the 5-family ROVER+KenLM+GER ensemble after the L4 stall (trim dead candidates, add progress heartbeats) and re-measure against 26.92%",
+                    "args": [
+                        "--mode", "ensemble-eval",
+                        "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                        "--eval-beams", "4",
+                        "--ger-repo", "muhib-karim/shobdo-v3-rescorer",
+                        "--ger-subdir", "ger_qwen3_06b",
                     ],
                 })
 

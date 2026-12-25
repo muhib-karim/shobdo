@@ -923,12 +923,8 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
 
     whisper_candidates = [
         ("turbo_root", "muhib-karim/shobdo-v3-asr", "", "openai/whisper-large-v3-turbo", 1.4),
-        ("turbo_full_v6", "muhib-karim/shobdo-v3-asr", "challengers/asr_v6_turbo_full", "openai/whisper-large-v3-turbo", 1.50),
         ("turbo_soup", "muhib-karim/shobdo-v3-asr", "challengers/asr_v6_soup", "openai/whisper-large-v3-turbo", 1.45),
-        ("turbo_full", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_turbo_full", "openai/whisper-large-v3-turbo", 1.3),
-        ("turbo_r128_emb", "muhib-karim/shobdo-v3-asr", "challengers/asr_v6_turbo_r128_emb", "openai/whisper-large-v3-turbo", 1.35),
         ("dialect_curr", "muhib-karim/shobdo-v3-asr", "challengers/asr_v6_dialect_curr", "openai/whisper-large-v3-turbo", 1.3),
-        ("large_v3", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_largev3_emb", "openai/whisper-large-v3", 1.3),
         ("medium_full", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_medium_full", "openai/whisper-medium", 1.1),
         ("medium_full_v7", "muhib-karim/shobdo-v3-asr", "challengers/asr_v7_medium_full", "openai/whisper-medium", 1.25),
         ("mobile_small", "muhib-karim/shobdo-v3-asr-mobile", "", "openai/whisper-small", 0.9),
@@ -962,6 +958,7 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                     flat_wavs.extend(wins)
                     spans.append((s_i, len(flat_wavs)))
                 win_texts: list[str] = []
+                n_win = len(flat_wavs)
                 for idx0 in range(0, len(flat_wavs), batch_sz):
                     wbatch = flat_wavs[idx0 : idx0 + batch_sz]
                     feats = proc.feature_extractor(wbatch, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=feat_dtype)
@@ -969,11 +966,14 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                         # Omit small no_repeat_ngram_size: Whisper byte-BPE repeats 4-token UTF-8 byte n-grams across valid Bengali chars.
                         gen = m.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440, num_beams=eval_beams)
                     win_texts.extend(proc.batch_decode(gen, skip_special_tokens=True))
+                    if n_win > batch_sz and ((idx0 // batch_sz) % 4 == 3 or idx0 + batch_sz >= n_win):
+                        print(f"[ensemble-v3]   {sname}/{sp}: {min(n_win, idx0 + batch_sz)}/{n_win} windows", flush=True)
                 hyps_sp = [
                     normalize_eval_text(_stitch_chunk_texts(win_texts[s_i:e_i])) or "<empty>"
                     for s_i, e_i in spans
                 ]
                 per_system_hyps[sname][sp] = hyps_sp
+                print(f"[ensemble-v3] {sname}/{sp} done ({len(hyps_sp)} utts)", flush=True)
         except Exception as we:
             per_system_hyps.pop(sname, None)
             system_weights.pop(sname, None)
@@ -1048,6 +1048,8 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                             valid_in = int(attn_c[bi].sum().item()) if attn_c is not None else feats_c.shape[1]
                             out_len = max(1, min(logits_np.shape[1], int(round(logits_np.shape[1] * valid_in / max(1, feats_c.shape[1])))))
                             lm_logits_sp.append(logits_np[bi, :out_len])
+                    if len(items) > ens_bs and ((idx0 // ens_bs) % 2 == 1 or idx0 + ens_bs >= len(items)):
+                        print(f"[ensemble-v3]   w2vbert_ctc/{sp}: {min(len(items), idx0 + ens_bs)}/{len(items)} items", flush=True)
                 if ctc_dec is not None and lm_logits_sp:
                     dec_batch = None
                     if hasattr(ctc_dec, "decode_batch") and len(lm_logits_sp) > 1:
@@ -1141,6 +1143,7 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
             for sp, items in eval_sets.items():
                 hyps_sp = []
                 idx_q = 0
+                n_q_items = len(items)
                 while idx_q < len(items):
                     chunk = items[idx_q : idx_q + q_bs]
                     wavs_q = [_load_pcm16(Path(it["path"])) for it in chunk]
@@ -1164,6 +1167,8 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                                     q_txt = q_txt.split("<asr_text>", 1)[-1]
                                 hyps_sp.append(normalize_eval_text(q_txt) or "<empty>")
                             idx_q += len(chunk)
+                            if idx_q % 50 < len(chunk) or idx_q >= n_q_items:
+                                print(f"[ensemble-v3]   {q_name}/{sp}: {min(n_q_items, idx_q)}/{n_q_items} items", flush=True)
                             continue
                         except Exception:
                             q_bs = 1
@@ -1186,6 +1191,8 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                             q_txt = q_txt.split("<asr_text>", 1)[-1]
                         hyps_sp.append(normalize_eval_text(q_txt) or "<empty>")
                     idx_q += len(chunk)
+                    if idx_q % 50 < len(chunk) or idx_q >= n_q_items:
+                        print(f"[ensemble-v3]   {q_name}/{sp}: {min(n_q_items, idx_q)}/{n_q_items} items", flush=True)
                 per_system_hyps[q_name][sp] = hyps_sp
         except Exception as qe:
             per_system_hyps.pop(q_name, None)
@@ -1212,7 +1219,7 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
         system_weights["indic_conformer"] = 1.45
         for sp, items in eval_sets.items():
             hyps_sp = []
-            for it in items:
+            for i_ic, it in enumerate(items, 1):
                 wav = _load_pcm16(Path(it["path"]))
                 wav_t = torch.from_numpy(wav).unsqueeze(0).float()
                 try:
@@ -1220,6 +1227,8 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                 except Exception:
                     hyp = ic_m(wav_t, "bn", "ctc")
                 hyps_sp.append(normalize_eval_text(str(hyp or "")) or "<empty>")
+                if i_ic % 50 == 0 or i_ic >= len(items):
+                    print(f"[ensemble-v3]   indic_conformer/{sp}: {i_ic}/{len(items)} items", flush=True)
             per_system_hyps["indic_conformer"][sp] = hyps_sp
     except Exception as ie:
         per_system_hyps.pop("indic_conformer", None)

@@ -240,6 +240,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-bangla10k", type=int, default=0)
     p.add_argument("--max-yodas31", type=int, default=0)
     p.add_argument("--max-yodas31-shards", type=int, default=14)
+    p.add_argument("--yodas31-start-shard", type=int, default=0, help="Offset into the deterministic shuffled YODAS 3.1 bn metadata shard list (for append continuations).")
     p.add_argument("--yodas31-max-minutes", type=float, default=135.0)
     p.add_argument("--max-vaani-ext", type=int, default=0)
     p.add_argument("--vaani-ext-start-shard", type=int, default=180)
@@ -1326,7 +1327,8 @@ def main(argv: list[str] | None = None) -> int:
                 if f.startswith("data/bn/metadata/") and f.endswith(".parquet")
             )
             random.Random(20261220).shuffle(y3_all)
-            y3_selected = y3_all[: max(1, int(args.max_yodas31_shards))]
+            y3_start = max(0, int(args.yodas31_start_shard))
+            y3_selected = y3_all[y3_start : y3_start + max(1, int(args.max_yodas31_shards))]
             y3_prefix = "ext_yodas31" if args.append_existing else "shard"
             t_y3_start = time.monotonic()
             for idx_y3, meta_rel in enumerate(y3_selected, 1):

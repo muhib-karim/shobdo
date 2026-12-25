@@ -63,6 +63,17 @@ TSV_HEADER = "\t".join([
 ])
 
 
+def _env_float(name: str, default: float) -> float:
+    raw = os.environ.get(name)
+    if raw is None or not str(raw).strip():
+        return float(default)
+    try:
+        val = float(raw)
+    except ValueError:
+        return float(default)
+    return val if math.isfinite(val) else float(default)
+
+
 def _now_utc() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -797,7 +808,7 @@ def evaluate_experiment_outcome(
             "step_or_epoch": f"step_{ent.get('step')}",
             "secondary_summary": sec,
             "score": sc,
-            "promote": False,
+            "promote": bool(improved and is_challenger),
             "fleurs_wer": float(fl) if isinstance(fl, (int, float)) else None,
         }
 
@@ -2078,6 +2089,7 @@ def _queue_priority_key(spec: dict[str, Any]) -> int:
         "V6-ENS-SUPER-",
         "V6-GER-HARVEST-",
         "V6-GER-REAL-",
+        "V7-",
     )):
         return 0
     if eid.startswith((
@@ -2103,8 +2115,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--poll-interval", type=int, default=DEFAULT_POLL_INTERVAL)
     p.add_argument("--dry-run", action="store_true", help="Print research queue and exit without launching GPUs.")
     p.add_argument("--status", action="store_true", help="Show current autoresearch_v3 state and TSV ledger.")
-    p.add_argument("--min-cu-reserve", type=float, default=MIN_CU_RESERVE, help="Stop dispatching new VMs when total CU falls below this reserve.")
-    p.add_argument("--low-cu-alert", type=float, default=1050.0, help="Write LOW_CU_ALERT.json when total CU falls to or below this threshold.")
+    p.add_argument(
+        "--min-cu-reserve",
+        type=float,
+        default=_env_float("SHOBDO_MIN_CU_RESERVE", MIN_CU_RESERVE),
+        help="Stop dispatching new VMs when total CU falls below this reserve (env SHOBDO_MIN_CU_RESERVE).",
+    )
+    p.add_argument(
+        "--low-cu-alert",
+        type=float,
+        default=_env_float("SHOBDO_LOW_CU_ALERT", 1050.0),
+        help="Write LOW_CU_ALERT.json when total CU falls to or below this threshold (env SHOBDO_LOW_CU_ALERT).",
+    )
     args = p.parse_args(argv)
     min_cu_reserve = max(0.0, float(args.min_cu_reserve))
     low_cu_alert_thresh = max(0.0, float(args.low_cu_alert))

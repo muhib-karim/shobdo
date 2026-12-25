@@ -114,8 +114,9 @@ def check_fleet_safety(
     acc_out = acc_res.stdout + "\n" + acc_res.stderr
     m = re.search(r"TOTAL:\s*([0-9]+(?:\.[0-9]+)?)\s*CU", acc_out)
     total_cu = float(m.group(1)) if m else 0.0
-    if total_cu < MIN_RESERVE_FLOOR_CU:
-        raise RuntimeError(f"CU safety check failed: total={total_cu:.2f} < {MIN_RESERVE_FLOOR_CU}")
+    reserve_floor = float(os.environ.get("SHOBDO_MIN_CU_RESERVE", str(MIN_RESERVE_FLOOR_CU)))
+    if total_cu < reserve_floor:
+        raise RuntimeError(f"CU safety check failed: total={total_cu:.2f} < {reserve_floor}")
 
     fleet_dir = cfg_dir or Path("/tmp/shobdo-fleet/v3")
     ep_map = _load_fleet_endpoint_map(fleet_dir)
