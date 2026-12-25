@@ -2228,7 +2228,14 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         full_spec = {
             "exp_id": "V5-MOB-TEST",
             "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "args": ["--base-model", "openai/whisper-medium", "--full-finetune"],
+            "script": "scripts/v3/train_asr_v3.py",
+        }
+        small_full_spec = {
+            "exp_id": "V7-MOB-TEST",
+            "tiers": "L4,T4-HM,T4",
             "args": ["--base-model", "openai/whisper-small", "--full-finetune"],
+            "script": "scripts/v3/train_asr_v3.py",
         }
         lora_spec = {
             "exp_id": "V3-LORA-TEST",
@@ -2239,6 +2246,9 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertFalse(ar._is_full_finetune_spec(lora_spec))
         self.assertEqual(ar._effective_tiers(full_spec, "muhib", {"muhib": 0.0}, 100.0), "H100,A100,G4,L4")
         self.assertEqual(ar._effective_tiers(full_spec, "muhib", {"muhib": 500.0}, 100.0), "L4")
+        self.assertEqual(ar._effective_tiers(small_full_spec, "muhib", {"muhib": 0.0}, 100.0), "L4,T4-HM,T4")
+        self.assertFalse(ar._is_tpu_capable_spec(full_spec))
+        self.assertFalse(ar._is_tpu_capable_spec(small_full_spec))
         self.assertEqual(ar._effective_tiers(lora_spec, "muhib", {"muhib": 500.0}, 100.0), "L4,T4-HM,T4")
 
     def test_extract_yodas31_bn_segments_filters_assamese_and_overlaps(self) -> None:
@@ -2406,7 +2416,7 @@ class TestWave7WerToZeroPush(unittest.TestCase):
         self.assertEqual(y_args[y_args.index("--vaani-ext-start-shard") + 1], "420")
         self.assertEqual(props["V7-CORPUS-YODAS-1850H"]["tiers"], "CPU-HM,CPU")
         self.assertIn("--full-finetune", props["V7-FLAG-CUDA-FULL-01"]["args"])
-        self.assertEqual(props["V7-FLAG-CUDA-FULL-01"]["tiers"], "A100,L4")
+        self.assertEqual(props["V7-FLAG-CUDA-FULL-01"]["tiers"], "A100,G4,L4")
         self.assertIn("--warm-start-root", props["V7-MOB-BEN10-01"]["args"])
 
         graph["nodes"]["V7-CORPUS-YODAS-1850H"] = {

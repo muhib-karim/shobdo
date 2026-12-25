@@ -1526,6 +1526,9 @@ def _prefers_tpu_tier(spec: dict[str, Any]) -> bool:
 def _is_tpu_capable_spec(spec: dict[str, Any]) -> bool:
     if _prefers_cpu_tier(spec):
         return False
+    # TPU full-FT collapses on Whisper-large/medium (XLA bf16 eval); keep full-FT on CUDA/bf16 GPUs.
+    if _is_full_finetune_spec(spec):
+        return False
     script = str(spec.get("script") or "")
     return script.endswith(("train_asr_v3.py", "train_w2vbert_ctc_v3.py"))
 
@@ -1573,6 +1576,22 @@ def _is_full_finetune_spec(spec: dict[str, Any]) -> bool:
     return "--full-finetune" in [str(a).strip() for a in (spec.get("args") or ())]
 
 
+def _is_small_full_finetune_spec(spec: dict[str, Any]) -> bool:
+    """Whisper-small full-FT fits T4 fp32 (proven by the 16.98% mobile incumbent); larger full-FT needs bf16."""
+    if not _is_full_finetune_spec(spec):
+        return False
+    args = [str(a).strip() for a in (spec.get("args") or ())]
+    base = ""
+    for i, tok in enumerate(args):
+        if tok == "--base-model" and i + 1 < len(args):
+            base = args[i + 1].lower()
+            break
+        if tok.startswith("--base-model="):
+            base = tok.split("=", 1)[1].lower()
+            break
+    return "small" in base
+
+
 def _effective_tiers(
     spec: dict[str, Any],
     account: str,
@@ -1584,7 +1603,7 @@ def _effective_tiers(
     tiers = [t.strip() for t in raw.split(",") if t.strip()]
     if now_mono < dead_high_tiers_until.get(account, 0.0):
         tiers = [t for t in tiers if t not in {"H100", "H100-HM", "A100", "A100-HM", "G4", "G4-HM"}]
-    if _is_full_finetune_spec(spec):
+    if _is_full_finetune_spec(spec) and not _is_small_full_finetune_spec(spec):
         tiers = [t for t in tiers if t.upper() not in {"T4", "T4-HM"}]
         return ",".join(tiers) if tiers else "L4"
     return ",".join(tiers) if tiers else "L4,T4-HM,T4"
