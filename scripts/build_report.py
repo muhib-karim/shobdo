@@ -905,11 +905,11 @@ def _readme_project_1000x_section(repo_root: Path) -> str:
             return f"{val:.2f}%" if isinstance(val, (int, float)) else "n/a"
 
         rows = [
-            ["Mobile dictation (`Whisper-small` full FT)", _pct("asr_mobile", "baseline"), f"**{_pct('asr_mobile', 'best')}**", "<= 12%", "`V7-MOB-BEN10-01`, `V7-MOB-1426H-APEX-01`, `V8-MOB-APEX-02`"],
-            ["Flagship (`Whisper-large-v3-turbo`)", _pct("asr_flagship", "baseline"), f"**{_pct('asr_flagship', 'best')}**", "<= 25%", "`V7-FLAG-CUDA-FULL-01`, `V8-FLAG-CUDA-FULL-02/03`"],
-            ["ROVER ensemble + KenLM + GER", _pct("asr_ensemble", "baseline"), f"**{_pct('asr_ensemble', 'best')}**", "<= 22%", "`V7-ENS-SUPER-06`, `V8-ENS-SUPER-07`"],
-            ["Qwen3-ASR 1.7B LoRA", _pct("asr_qwen3", "baseline"), f"**{_pct('asr_qwen3', 'best')}**", "<= 30%", "`V8-QWEN3-17B-LORA-03`"],
-            ["W2V-BERT CTC", _pct("asr_w2vbert", "baseline"), f"**{_pct('asr_w2vbert', 'best')}**", "<= 34%", "CTC warm-start branch"],
+            ["Mobile dictation (`Whisper-small` full FT)", _pct("asr_mobile", "baseline"), f"**{_pct('asr_mobile', 'best')}**", "**< 5%**", "`V7-MOB-BEN10-01`, `V7-MOB-1426H-APEX-01`, `V8-MOB-APEX-02`"],
+            ["Flagship (`Whisper-large-v3-turbo`)", _pct("asr_flagship", "baseline"), f"**{_pct('asr_flagship', 'best')}**", "**< 5%**", "`V7-FLAG-CUDA-FULL-01`, `V8-FLAG-CUDA-FULL-02/03`"],
+            ["ROVER ensemble + KenLM + GER", _pct("asr_ensemble", "baseline"), f"**{_pct('asr_ensemble', 'best')}**", "**< 5%**", "`V7-ENS-SUPER-06`, `V8-ENS-SUPER-07`"],
+            ["Qwen3-ASR 1.7B LoRA", _pct("asr_qwen3", "baseline"), f"**{_pct('asr_qwen3', 'best')}**", "**< 5%**", "`V8-QWEN3-17B-LORA-03`"],
+            ["W2V-BERT CTC", _pct("asr_w2vbert", "baseline"), f"**{_pct('asr_w2vbert', 'best')}**", "**< 5%**", "CTC warm-start branch"],
             ["Generative error correction", _pct("asr_ger", "baseline"), f"**{_pct('asr_ger', 'best')}**", "<= 5.5%", "`ger_qwen3_06b`"],
         ]
     except Exception:

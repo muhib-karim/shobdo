@@ -2770,6 +2770,136 @@ def propose_next_experiments(
             ],
         })
 
+    # 0g. Wave-9 "Sub-5% WER" frontier: bigger backbones and a second
+    # self-training generation, explicitly targeting the Rambler baseline
+    # (14.44% test WER) and then sub-5% WER on the shared locked benchmark.
+    if (
+        str((nodes.get("V6-CORPUS-YODAS-2500H") or {}).get("status") or "") == "KEEP"
+        and "V9-FLAG-LARGEV3-FULL-01" not in done_or_queued
+        and not families.get("asr_largev3::challengers/asr_v9_largev3_full", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V9-FLAG-LARGEV3-FULL-01",
+            "parent_id": "V5-ENS-EVAL-04",
+            "track": "asr_largev3",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v9-largev3-full",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v9_largev3_full",
+            "local_dir": "results/v3/v9-flagship-largev3-full",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "A100",
+            "max_hours": 4.0,
+            "model_size_mb": 3050.0,
+            "mutation": "wave9_largev3_full_ft_sub5",
+            "hypothesis": "Full fine-tune Whisper-large-v3 (1.55B) on A100 with 8-bit AdamW on the ~2,500h clean corpus to beat the 14.44% Rambler baseline and push toward sub-5% WER",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v9_largev3_full",
+                "--base-model", "openai/whisper-large-v3",
+                "--full-finetune",
+                "--max-steps", "12000",
+                "--max-minutes", "200",
+                "--eval-every", "400",
+                "--lr", "8.00e-06",
+                "--model-dropout", "0.06",
+                "--speed-perturb-prob", "0.25",
+                "--pack-audio-prob", "0.30",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--specaug-prob", "0.50",
+                "--label-smoothing", "0.03",
+                "--eval-beams", "4",
+                "--noise-prob", "0.22",
+                "--skip-initial-eval",
+                "--source-weights", w7_sw,
+                *w4_corpus_args,
+            ],
+        })
+
+    if (
+        str((nodes.get("V6-CORPUS-YODAS-2500H") or {}).get("status") or "") == "KEEP"
+        and "V9-QWEN3-17B-FULL-01" not in done_or_queued
+        and not families.get("asr_qwen3::challengers/qwen3_17b_full_v9", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V9-QWEN3-17B-FULL-01",
+            "parent_id": "V3-QWEN3-ASR-17B-01-M5-M1-M2-M1-M1-M1-M1",
+            "track": "asr_qwen3",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v9-qwen17b-full",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-qwen",
+            "hf_subdir": "challengers/qwen3_17b_full_v9",
+            "local_dir": "results/v3/v9-qwen3-17b-full",
+            "script": "scripts/v3/train_qwen3_asr_v3.py",
+            "tiers": "A100,G4",
+            "max_hours": 4.0,
+            "model_size_mb": 3400.0,
+            "mutation": "wave9_qwen3_17b_full_ft_sub5",
+            "hypothesis": "Full fine-tune Qwen3-ASR-1.7B (8-bit AdamW) on the ~2,500h clean corpus to unlock its full Bengali capacity and push toward sub-5% WER",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr-qwen",
+                "--hf-subdir", "challengers/qwen3_17b_full_v9",
+                "--base-model", "Qwen/Qwen3-ASR-1.7B",
+                "--full-finetune",
+                "--max-steps", "6000",
+                "--max-minutes", "200",
+                "--eval-every", "500",
+                "--lr", "4.00e-05",
+                "--ema-decay", "0.999",
+                "--noise-prob", "0.22",
+                "--speed-perturb-prob", "0.20",
+                "--source-weights", w7_sw,
+                *w4_corpus_args,
+            ],
+        })
+
+    if (
+        str((nodes.get("V8-MOB-PSEUDO-04") or {}).get("status") or "") == "KEEP"
+        and "V9-MOB-PSEUDO-ITER2-01" not in done_or_queued
+        and not families.get("asr_mobile::challengers/v9_mobile_pseudo_iter2", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V9-MOB-PSEUDO-ITER2-01",
+            "parent_id": "V8-MOB-PSEUDO-04",
+            "track": "asr_mobile",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v9-mob-pseudo2",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+            "hf_subdir": "challengers/v9_mobile_pseudo_iter2",
+            "local_dir": "results/v3/v9-mob-pseudo-iter2",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "T4-HM,T4,L4",
+            "max_hours": 4.0,
+            "model_size_mb": 185.0,
+            "mutation": "wave9_mobile_pseudo_iter2_48k",
+            "hypothesis": "Second-generation mobile self-training from the Wave-8 pseudo incumbent to 48k steps with 100k consensus pseudo-labels",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
+                "--hf-subdir", "challengers/v9_mobile_pseudo_iter2",
+                "--warm-start-root",
+                "--base-model", "openai/whisper-small",
+                "--full-finetune",
+                "--pseudo-manifest", "muhib-karim/shobdo-v3-asr-corpus::pseudo/consensus_100k_v1.parquet",
+                "--max-steps", "48000",
+                "--max-minutes", "200",
+                "--eval-every", "400",
+                "--lr", "5.50e-06",
+                "--model-dropout", "0.08",
+                "--speed-perturb-prob", "0.25",
+                "--pack-audio-prob", "0.30",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--specaug-prob", "0.55",
+                "--label-smoothing", "0.03",
+                "--eval-beams", "4",
+                "--noise-prob", "0.22",
+                "--skip-initial-eval",
+                "--source-weights", w7_mob_sw,
+                *w4_corpus_args,
+            ],
+        })
+
     # 2. Evolutionary curriculum & step-extension mutations from KEEP ASR winners (branch-diverse top 6)
     asr_keeps = [
         n for n in nodes.values()

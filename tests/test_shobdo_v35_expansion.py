@@ -2515,6 +2515,8 @@ class TestWave8Project1000x(unittest.TestCase):
             "V8-FLAG-CUDA-FULL-02",
             "V8-QWEN3-17B-LORA-03",
             "V8-ENS-SUPER-07",
+            "V9-FLAG-LARGEV3-FULL-01",
+            "V9-QWEN3-17B-FULL-01",
         ):
             self.assertIn(eid, props)
             if eid.startswith("V8-RAMBLER-ZIPFORMER-"):
@@ -2549,6 +2551,11 @@ class TestWave8Project1000x(unittest.TestCase):
         self.assertIn("--extra-candidates", ens["args"])
         extra_s = ens["args"][ens["args"].index("--extra-candidates") + 1]
         self.assertIn("challengers/asr_v7_ben10_lora", extra_s)
+        self.assertEqual(props["V9-FLAG-LARGEV3-FULL-01"]["tiers"], "A100")
+        self.assertIn("--full-finetune", props["V9-FLAG-LARGEV3-FULL-01"]["args"])
+        self.assertEqual(props["V9-FLAG-LARGEV3-FULL-01"]["args"][props["V9-FLAG-LARGEV3-FULL-01"]["args"].index("--base-model") + 1], "openai/whisper-large-v3")
+        self.assertIn("--full-finetune", props["V9-QWEN3-17B-FULL-01"]["args"])
+        self.assertNotIn("V9-MOB-PSEUDO-ITER2-01", props)
 
         graph["nodes"]["V8-PSEUDO-100K-01"] = {"exp_id": "V8-PSEUDO-100K-01", "track": "asr_pseudo", "status": "KEEP"}
         props2 = {
@@ -2568,12 +2575,14 @@ class TestWave8Project1000x(unittest.TestCase):
 
         graph["nodes"]["V8-MOB-APEX-02"] = {"exp_id": "V8-MOB-APEX-02", "track": "asr_mobile", "status": "KEEP"}
         graph["nodes"]["V8-FLAG-CUDA-FULL-02"] = {"exp_id": "V8-FLAG-CUDA-FULL-02", "track": "asr_flagship", "status": "KEEP"}
+        graph["nodes"]["V8-MOB-PSEUDO-04"] = {"exp_id": "V8-MOB-PSEUDO-04", "track": "asr_mobile", "status": "KEEP"}
         props3 = {
             p["exp_id"]: p
             for p in rg.propose_next_experiments(graph, active_ids=set(), pending_ids=set(), corpus_ready=True)
         }
         self.assertIn("V8-MOB-ULTIMATE-07", props3)
         self.assertIn("V8-FLAG-CUDA-FULL-03", props3)
+        self.assertIn("V9-MOB-PSEUDO-ITER2-01", props3)
         self.assertEqual(props3["V8-MOB-ULTIMATE-07"]["args"][props3["V8-MOB-ULTIMATE-07"]["args"].index("--max-steps") + 1], "50000")
 
     def test_wer_trend_board_collects_frontier_and_checks_freshness(self) -> None:
@@ -2599,6 +2608,8 @@ class TestWave8Project1000x(unittest.TestCase):
             self.assertEqual(mob["best"], 18.0)
             self.assertEqual(mob["best_exp"], "V5-MOB-X")
             self.assertEqual(mob["relative_reduction_pct"], 85.2)
+            self.assertEqual(mob["gap_to_5pp"], 13.0)
+            self.assertEqual(data["north_star_target_wer_pct"], 5.0)
             self.assertEqual(mob["keeps"], 1)
             self.assertEqual(data["tracks"]["asr_flagship"]["best"], 32.79)
             self.assertEqual(data["tracks"]["asr_ger"]["best"], 6.77)

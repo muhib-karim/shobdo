@@ -2145,6 +2145,7 @@ def _queue_priority_key(spec: dict[str, Any]) -> int:
         "V6-GER-REAL-",
         "V7-",
         "V8-",
+        "V9-",
     )):
         return 0
     if eid.startswith((

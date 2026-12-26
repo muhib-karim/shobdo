@@ -2,20 +2,27 @@
 
 Shobdo 1000x is the long-horizon ASR research program for the `feat/shobdo-v3-flagship`
 branch. It turns the existing Karpathy-style experiment DAG into a self-driving,
-budget-aware fleet that runs on two free Google Colab accounts (10 concurrent
-runtime slots), writes every outcome to the append-only ledger, and converts new
+budget-aware fleet that runs on two free Google Colab accounts (up to 8 concurrent
+runtime slots, 4 per account), writes every outcome to the append-only ledger, and converts new
 track bests into practical offline models.
 
 ## North star
 
 | Track | Baseline | Current best | Target | Practical artifact |
 | :--- | ---: | ---: | ---: | :--- |
-| Mobile dictation (`Whisper-small` full FT) | 122.00% | **16.98%** | <= 12% | GGUF q4_k/q5_0/q8_0, CTranslate2 INT8, ONNX INT8 |
-| Flagship (`Whisper-large-v3-turbo`) | 94.28% | **32.79%** | <= 25% | HF root + CTranslate2 / GGUF export |
-| ROVER ensemble + KenLM + GER | 36.60% | **26.92%** | <= 22% | N-best / ROVER reference pipeline |
-| Qwen3-ASR 1.7B LoRA | 46.31% | **34.29%** | <= 30% | HF LoRA adapter |
-| W2V-BERT CTC | 56.24% | **39.03%** | <= 34% | CTC ONNX / INT8 path |
+| Mobile dictation (`Whisper-small` full FT) | 122.00% | **16.98%** | **< 5%** | GGUF q4_k/q5_0/q8_0, CTranslate2 INT8, ONNX INT8 |
+| Flagship (`Whisper-large-v3-turbo`) | 94.28% | **32.79%** | **< 5%** | HF root + CTranslate2 / GGUF export |
+| ROVER ensemble + KenLM + GER | 36.60% | **26.92%** | **< 5%** | N-best / ROVER reference pipeline |
+| Qwen3-ASR 1.7B LoRA | 46.31% | **34.29%** | **< 5%** | HF LoRA adapter |
+| W2V-BERT CTC | 56.24% | **39.03%** | **< 5%** | CTC ONNX / INT8 path |
 | Generative error correction (GER) | 6.77% | **6.77%** | <= 5.5% | Qwen3-0.6B LoRA rescorer |
+
+**North star: sub-5% WER.** Every production ASR track ultimately has to land
+under 5% WER on the shared locked benchmark (the same evaluation used for the
+Rambler comparison). The current 5-split composite includes 5 dB noisy and
+Ben-10 dialect slices, so intermediate milestones are mobile <= 10%, ensemble
+<= 15%, flagship <= 20% before both the clean-shared benchmark and hard-slice
+composites are driven below 5%.
 
 ## Rambler current Bangla model (target to beat)
 
@@ -102,6 +109,26 @@ while silently regressing hard slices.
 | `V8-ENS-SUPER-07` | `asr_ensemble` | V7 ensemble done and a V7/V8 KEEP exists | L4,G4,A100,T4-HM | 4.5 | Second-generation ROVER + KenLM + GER pool |
 | `V8-RAMBLER-ZIPFORMER-01` | `asr_sota_bench` | always queued | CPU-HM,CPU | 1.5 | Exact Rambler int8 Zipformer baseline on Shobdo splits |
 | `V8-RAMBLER-ZIPFORMER-02` | `asr_sota_bench` | always queued | CPU-HM,CPU | 1.5 | Exact Rambler fp32 Zipformer baseline on Shobdo splits |
+
+## Wave-9: Sub-5% WER frontier
+
+The hard target is under **5% WER** on the shared locked benchmark, beating
+Rambler's 14.44% baseline first and then pushing every production track below
+5%. Wave-9 adds the biggest remaining model-capacity and self-training levers
+on the existing compute:
+
+| Experiment | Track | Gate | Tiers | Max hours | Purpose |
+| :--- | :--- | :--- | :--- | ---: | :--- |
+| `V9-FLAG-LARGEV3-FULL-01` | `asr_largev3` | corpus 2500h KEEP | A100 | 4.0 | Full fine-tune Whisper-large-v3 (1.55B) instead of a LoRA adapter |
+| `V9-QWEN3-17B-FULL-01` | `asr_qwen3` | corpus 2500h KEEP | A100,G4 | 4.0 | Full fine-tune Qwen3-ASR-1.7B with 8-bit AdamW |
+| `V9-MOB-PSEUDO-ITER2-01` | `asr_mobile` | `V8-MOB-PSEUDO-04` KEEP | T4-HM,T4,L4 | 4.0 | Second-generation mobile self-training to 48k steps |
+
+The full path to sub-5% WER: (1) finish the 2,600h corpus, (2) run the Wave-8
+full-FT chains and Wave-9 larger backbones, (3) 100k-scale pseudo-label
+self-training on mobile and flagship, (4) ROVER ensemble + KenLM + GER on the
+strongest checkpoints, and (5) distill the best ensemble back into the
+Whisper-small / Qwen3 edge targets while retaining GGUF, CTranslate2 and ONNX
+exports for Rambler integration.
 
 ## Runtime contract
 

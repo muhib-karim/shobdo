@@ -2,22 +2,24 @@
 
 Generated from `autoresearch/v3_results.tsv` by `scripts/v3/build_wer_trend.py`. Do not edit by hand.
 
+**North-star target: < 5.0% WER** on the shared locked benchmark. The gap column is the remaining WER reduction needed.
+
 Lower is better. Composite columns follow the training harness: flagship and ensemble use
 `0.35*FLEURS + 0.35*SUBAK + 0.15*Noisy5dB + 0.15*Ben10`; mobile uses `0.50*FLEURS + 0.50*SUBAK`.
 The 4-split mean below is an equal-weight sanity check across all four hard splits.
 
 ## Frontier by track
 
-| Track | First logged | Best | Delta vs first (pp) | Relative reduction | KEEPs | Best experiment | Step |
-| :--- | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
-| Mobile dictation (Whisper-small full FT) | 122.00, baseline | **16.98** | -105.02 | 86.1% | 6 | `V5-MOB-1300H-PUSH-M7` | step_11427 |
-| Flagship (Whisper-large-v3-turbo) | 94.28, baseline | **32.79** | -61.49 | 65.2% | 9 | `V3-ASR-ROOT-V6-M1-M2-M1` | step_2400 |
-| ROVER ensemble + KenLM + GER | 36.60, first row | **26.92** | -9.68 | 26.4% | 4 | `V5-ENS-EVAL-04` | step_1 |
-| N-best KenLM rescoring | 47.10, first row | **44.45** | -2.65 | 5.6% | 3 | `V5-NBEST-KENLM-ROVER-1300H` | rescore |
-| Qwen3-ASR family | 46.31, first row | **34.29** | -12.02 | 26.0% | 8 | `V3-QWEN3-ASR-17B-01-M5-M1-M2-M1-M1-M1-M1` | step_3500 |
-| W2V-BERT CTC | 56.24, first row | **39.03** | -17.21 | 30.6% | 4 | `V3-W2VBERT-01-M3-M12-M2` | step_2401 |
-| Flagship dialect branch | 36.65, first row | **36.65** | +0.00 | 0.0% | 1 | `V3-ASR-003` | step_450 |
-| Generative error correction | 6.77, first row | **6.77** | +0.00 | 0.0% | 1 | `V4-GER-QWEN06B-01` | step_3500 |
+| Track | First logged | Best | Gap to <5% (pp) | Delta vs first (pp) | Relative reduction | KEEPs | Best experiment | Step |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
+| Mobile dictation (Whisper-small full FT) | 122.00, baseline | **16.98** | +11.98 | -105.02 | 86.1% | 6 | `V5-MOB-1300H-PUSH-M7` | step_11427 |
+| Flagship (Whisper-large-v3-turbo) | 94.28, baseline | **32.79** | +27.79 | -61.49 | 65.2% | 9 | `V3-ASR-ROOT-V6-M1-M2-M1` | step_2400 |
+| ROVER ensemble + KenLM + GER | 36.60, first row | **26.92** | +21.92 | -9.68 | 26.4% | 4 | `V5-ENS-EVAL-04` | step_1 |
+| N-best KenLM rescoring | 47.10, first row | **44.45** | +39.45 | -2.65 | 5.6% | 3 | `V5-NBEST-KENLM-ROVER-1300H` | rescore |
+| Qwen3-ASR family | 46.31, first row | **34.29** | +29.29 | -12.02 | 26.0% | 8 | `V3-QWEN3-ASR-17B-01-M5-M1-M2-M1-M1-M1-M1` | step_3500 |
+| W2V-BERT CTC | 56.24, first row | **39.03** | +34.03 | -17.21 | 30.6% | 4 | `V3-W2VBERT-01-M3-M12-M2` | step_2401 |
+| Flagship dialect branch | 36.65, first row | **36.65** | +31.65 | +0.00 | 0.0% | 1 | `V3-ASR-003` | step_450 |
+| Generative error correction | 6.77, first row | **6.77** | +1.77 | +0.00 | 0.0% | 1 | `V4-GER-QWEN06B-01` | step_3500 |
 
 ## Best observed WER by held-out split
 

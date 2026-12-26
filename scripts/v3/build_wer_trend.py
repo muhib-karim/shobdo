@@ -23,6 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TSV = REPO_ROOT / "autoresearch" / "v3_results.tsv"
 DEFAULT_MD = REPO_ROOT / "docs" / "WER_TREND.md"
 DEFAULT_JSON = REPO_ROOT / "results" / "telemetry" / "wer_trend.json"
+NORTH_STAR_WER_PCT = 5.0
 
 TRACK_SPECS: list[tuple[str, str, str]] = [
     ("asr_mobile", "Mobile dictation (Whisper-small full FT)", "mobile_composite_wer_pct"),
@@ -134,6 +135,7 @@ def collect(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "best": best_val,
             "delta_pp": delta,
             "relative_reduction_pct": rel,
+            "gap_to_5pp": round(best_val - NORTH_STAR_WER_PCT, 2) if best_val is not None else None,
             "best_exp": best_row.get("exp_id") if best_row else None,
             "best_step": best_row.get("step_or_epoch") if best_row else None,
             "best_gpu": best_row.get("gpu") if best_row else None,
@@ -222,6 +224,7 @@ def collect(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "schema": "shobdo-v3-wer-trend-v1",
         "source": "autoresearch/v3_results.tsv",
+        "north_star_target_wer_pct": NORTH_STAR_WER_PCT,
         "total_rows": len(rows),
         "tracks": tracks,
         "splits": splits,
@@ -245,14 +248,16 @@ def render_markdown(data: dict[str, Any]) -> str:
     lines.append("")
     lines.append("Generated from `autoresearch/v3_results.tsv` by `scripts/v3/build_wer_trend.py`. Do not edit by hand.")
     lines.append("")
+    lines.append("**North-star target: < 5.0% WER** on the shared locked benchmark. The gap column is the remaining WER reduction needed.")
+    lines.append("")
     lines.append("Lower is better. Composite columns follow the training harness: flagship and ensemble use")
     lines.append("`0.35*FLEURS + 0.35*SUBAK + 0.15*Noisy5dB + 0.15*Ben10`; mobile uses `0.50*FLEURS + 0.50*SUBAK`.")
     lines.append("The 4-split mean below is an equal-weight sanity check across all four hard splits.")
     lines.append("")
     lines.append("## Frontier by track")
     lines.append("")
-    lines.append("| Track | First logged | Best | Delta vs first (pp) | Relative reduction | KEEPs | Best experiment | Step |")
-    lines.append("| :--- | ---: | ---: | ---: | ---: | ---: | :--- | :--- |")
+    lines.append("| Track | First logged | Best | Gap to <5% (pp) | Delta vs first (pp) | Relative reduction | KEEPs | Best experiment | Step |")
+    lines.append("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |")
     for track_id, _, _ in TRACK_SPECS:
         ent = tracks[track_id]
         if ent["best"] is None:
@@ -261,9 +266,10 @@ def render_markdown(data: dict[str, Any]) -> str:
         delta = ent["delta_pp"]
         delta_s = f"{delta:+.2f}" if delta is not None else "n/a"
         rel_s = f"{ent['relative_reduction_pct']:.1f}%" if ent["relative_reduction_pct"] is not None else "n/a"
+        gap_s = f"{ent['gap_to_5pp']:+.2f}" if ent["gap_to_5pp"] is not None else "n/a"
         lines.append(
             f"| {ent['label']} | {_fmt(ent['baseline'])}, {first_status} | **{_fmt(ent['best'])}** | "
-            f"{delta_s} | {rel_s} | {ent['keeps']} | `{ent['best_exp']}` | {ent['best_step']} |"
+            f"{gap_s} | {delta_s} | {rel_s} | {ent['keeps']} | `{ent['best_exp']}` | {ent['best_step']} |"
         )
     lines.append("")
     lines.append("## Best observed WER by held-out split")

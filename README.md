@@ -67,11 +67,11 @@
 
 | Track | Baseline | Current best | Target | Live experiment |
 | :--- | :---: | :---: | :---: | :--- |
-| Mobile dictation (`Whisper-small` full FT) | 122.00% | **16.98%** | <= 12% | `V7-MOB-BEN10-01`, `V7-MOB-1426H-APEX-01`, `V8-MOB-APEX-02` |
-| Flagship (`Whisper-large-v3-turbo`) | 94.28% | **32.79%** | <= 25% | `V7-FLAG-CUDA-FULL-01`, `V8-FLAG-CUDA-FULL-02/03` |
-| ROVER ensemble + KenLM + GER | 36.60% | **26.92%** | <= 22% | `V7-ENS-SUPER-06`, `V8-ENS-SUPER-07` |
-| Qwen3-ASR 1.7B LoRA | 46.31% | **34.29%** | <= 30% | `V8-QWEN3-17B-LORA-03` |
-| W2V-BERT CTC | 56.24% | **39.03%** | <= 34% | CTC warm-start branch |
+| Mobile dictation (`Whisper-small` full FT) | 122.00% | **16.98%** | **< 5%** | `V7-MOB-BEN10-01`, `V7-MOB-1426H-APEX-01`, `V8-MOB-APEX-02` |
+| Flagship (`Whisper-large-v3-turbo`) | 94.28% | **32.79%** | **< 5%** | `V7-FLAG-CUDA-FULL-01`, `V8-FLAG-CUDA-FULL-02/03` |
+| ROVER ensemble + KenLM + GER | 36.60% | **26.92%** | **< 5%** | `V7-ENS-SUPER-06`, `V8-ENS-SUPER-07` |
+| Qwen3-ASR 1.7B LoRA | 46.31% | **34.29%** | **< 5%** | `V8-QWEN3-17B-LORA-03` |
+| W2V-BERT CTC | 56.24% | **39.03%** | **< 5%** | CTC warm-start branch |
 | Generative error correction | 6.77% | **6.77%** | <= 5.5% | `ger_qwen3_06b` |
 
 Wave-7/8 push the corpus from **1,426.92h** toward **~2,600h** (YODAS 3.1 Bengali + Vaani-ext, offset-safe append), add **100k consensus pseudo-label self-training**, **multi-leg full fine-tuning** chains, a **clean-dictation mobile specialist**, and a **second-generation ROVER pool**. Full plan and runtime contract: [docs/PROJECT_1000X.md](docs/PROJECT_1000X.md). Machine-readable progress: [results/telemetry/wer_trend.json](results/telemetry/wer_trend.json).
