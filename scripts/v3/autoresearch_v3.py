@@ -2128,6 +2128,10 @@ def _allocate_unique_session_name(
 def _queue_priority_key(spec: dict[str, Any]) -> int:
     """Prioritize exports/infra, then Wave-5/4 WER crushers, then remaining V4/soup, then legacy V3."""
     eid = str(spec.get("exp_id") or "")
+    if eid.startswith("V8-RAMBLER-ZIPFORMER-"):
+        # Tiny CPU-only baseline jobs: run them first so the WER target exists
+        # before any longer fine-tune finishes.
+        return -1
     if eid.startswith((
         "V3-EXP-",
         "V4-CORPUS-",

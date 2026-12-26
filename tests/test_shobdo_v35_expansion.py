@@ -2409,7 +2409,10 @@ class TestWave7WerToZeroPush(unittest.TestCase):
             "V7-ENS-SUPER-06",
         ):
             self.assertIn(eid, props)
-            self.assertEqual(ar._queue_priority_key({"exp_id": eid}), 0)
+            if eid.startswith("V8-RAMBLER-ZIPFORMER-"):
+                self.assertEqual(ar._queue_priority_key({"exp_id": eid}), -1)
+            else:
+                self.assertEqual(ar._queue_priority_key({"exp_id": eid}), 0)
         self.assertNotIn("V7-CORPUS-YODAS-2200H", props)
         y_args = props["V7-CORPUS-YODAS-1850H"]["args"]
         self.assertEqual(y_args[y_args.index("--yodas31-start-shard") + 1], "8")
