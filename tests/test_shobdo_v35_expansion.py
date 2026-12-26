@@ -2517,7 +2517,10 @@ class TestWave8Project1000x(unittest.TestCase):
             "V8-ENS-SUPER-07",
         ):
             self.assertIn(eid, props)
-            self.assertEqual(ar._queue_priority_key({"exp_id": eid}), 0)
+            if eid.startswith("V8-RAMBLER-ZIPFORMER-"):
+                self.assertEqual(ar._queue_priority_key({"exp_id": eid}), -1)
+            else:
+                self.assertEqual(ar._queue_priority_key({"exp_id": eid}), 0)
             for field in ("tiers", "max_hours", "local_dir", "hypothesis", "script"):
                 self.assertTrue(props[eid].get(field), f"{eid} missing {field}")
         # Gated children stay out until their parent records KEEP.
