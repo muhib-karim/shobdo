@@ -79,6 +79,7 @@ while silently regressing hard slices.
 ## Runtime contract
 
 - Daemon: `scripts/v3/autoresearch_v3.py --adopt-active --max-experiments 9999`.
+- Supervisor: `scripts/v3/fleet_supervisor.sh` runs the daemon in a restart loop, drops stale local pollers on exit, and re-adopts live `shobdo-*` sessions automatically.
 - Account caps: `SHOBDO_MAX_CONCURRENT_VMS=10`, `SHOBDO_MAX_PER_ACCOUNT=5`.
 - Credit guard: `SHOBDO_MIN_CU_RESERVE=90`, `SHOBDO_LOW_CU_ALERT=150`.
 - Lanes: GPU (T4/L4/A100/G4), TPU (V5E1/V6E1) and CPU (corpus, KenLM, exports).
