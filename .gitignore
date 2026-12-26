@@ -10,6 +10,7 @@ runs/
 dist/
 results/telemetry/*_bundle.tar.gz
 results/telemetry/ar_*/
+results/v3/
 .superpowers/
 !web/models/*.onnx
 !web/models/*.json

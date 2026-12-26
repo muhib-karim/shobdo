@@ -148,4 +148,147 @@ object ShobdoModelManager {
             throw t
         }
     }
+
+    const val V3_ASR_MOBILE_REPO: String = "muhib-karim/shobdo-v3-asr-mobile"
+    const val V3_ASR_FLAGSHIP_REPO: String = "muhib-karim/shobdo-v3-asr"
+    const val V3_MAX_MOBILE_ARTIFACT_BYTES: Long = 1_100_000_000L
+
+    /**
+     * Metadata descriptor for a Shobdo v3 offline ASR artifact (GGML, CTranslate2, or ONNX).
+     *
+     * Shobdo v2 ONNX edge shards enforce a strict 30 MB cap ([MAX_FILE_BYTES] = 30,000,000 bytes).
+     * Whisper-based Shobdo v3 mobile/desktop artifacts exceed v2's 30 MB shard cap and carry
+     * their own per-artifact v3 size budget ([maxSizeBytes]) up to [V3_MAX_MOBILE_ARTIFACT_BYTES].
+     */
+    data class V3OfflineArtifact(
+        val id: String,
+        val repoId: String,
+        val relativePath: String,
+        val format: String,
+        val quantization: String,
+        val baseModel: String,
+        val maxSizeBytes: Long,
+        val isDirectory: Boolean = false,
+        val notes: String = ""
+    ) {
+        val mirrorUrl: String
+            get() {
+                val cleanPath = relativePath.trimStart('/')
+                return if (isDirectory || cleanPath.endsWith("/")) {
+                    val dirPath = cleanPath.trimEnd('/')
+                    "https://huggingface.co/$repoId/tree/main/$dirPath"
+                } else {
+                    "https://huggingface.co/$repoId/resolve/main/$cleanPath"
+                }
+            }
+    }
+
+    /**
+     * Catalog of Shobdo v3 offline mobile and desktop ASR export targets under huggingface.co.
+     * Note: These Whisper-based artifacts exceed v2's 30 MB [MAX_FILE_BYTES] shard cap and have
+     * their own v3 size budget for external runners (FUTO Voice Input, WhisperBoard, whisper.cpp,
+     * faster-whisper, and ONNX Runtime).
+     */
+    val V3_MOBILE_CATALOG: List<V3OfflineArtifact> = listOf(
+        V3OfflineArtifact(
+            id = "shobdo-asr-v3-mobile-ggml-q5_0",
+            repoId = V3_ASR_MOBILE_REPO,
+            relativePath = "gguf/ggml-shobdo-asr-v3-mobile-q5_0.bin",
+            format = "ggml",
+            quantization = "Q5_0",
+            baseModel = "openai/whisper-small",
+            maxSizeBytes = 250_000_000L,
+            notes = "Recommended Android/iOS mobile dictation default (Whisper-small 244M Q5_0 target ~180 MB; exceeds v2 30 MB cap)"
+        ),
+        V3OfflineArtifact(
+            id = "shobdo-asr-v3-mobile-ggml-q4_k",
+            repoId = V3_ASR_MOBILE_REPO,
+            relativePath = "gguf/ggml-shobdo-asr-v3-mobile-q4_k.bin",
+            format = "ggml",
+            quantization = "Q4_K",
+            baseModel = "openai/whisper-small",
+            maxSizeBytes = 220_000_000L,
+            notes = "Compact low-RAM mobile dictation GGML (Whisper-small 244M Q4_K target ~150 MB; exceeds v2 30 MB cap)"
+        ),
+        V3OfflineArtifact(
+            id = "shobdo-asr-v3-mobile-ggml-q8_0",
+            repoId = V3_ASR_MOBILE_REPO,
+            relativePath = "gguf/ggml-shobdo-asr-v3-mobile-q8_0.bin",
+            format = "ggml",
+            quantization = "Q8_0",
+            baseModel = "openai/whisper-small",
+            maxSizeBytes = 350_000_000L,
+            notes = "High-precision mobile GGML (Whisper-small 244M Q8_0 target ~270 MB; exceeds v2 30 MB cap)"
+        ),
+        V3OfflineArtifact(
+            id = "shobdo-asr-v3-mobile-ct2-int8",
+            repoId = V3_ASR_MOBILE_REPO,
+            relativePath = "ct2-int8/",
+            format = "ctranslate2",
+            quantization = "INT8",
+            baseModel = "openai/whisper-small",
+            maxSizeBytes = 350_000_000L,
+            isDirectory = true,
+            notes = "CTranslate2 INT8 bundle for faster-whisper desktop dictation (~250 MB target; exceeds v2 30 MB cap)"
+        ),
+        V3OfflineArtifact(
+            id = "shobdo-asr-v3-mobile-onnx-int8",
+            repoId = V3_ASR_MOBILE_REPO,
+            relativePath = "onnx-int8/",
+            format = "onnx",
+            quantization = "INT8",
+            baseModel = "openai/whisper-small",
+            maxSizeBytes = 400_000_000L,
+            isDirectory = true,
+            notes = "ONNX INT8 encoder/decoder bundle for mobile/desktop ORT (~260-300 MB target; exceeds v2 30 MB cap)"
+        ),
+        V3OfflineArtifact(
+            id = "shobdo-asr-v3-flagship-ggml-q4_k",
+            repoId = V3_ASR_FLAGSHIP_REPO,
+            relativePath = "gguf/ggml-shobdo-asr-v3-q4_k.bin",
+            format = "ggml",
+            quantization = "Q4_K",
+            baseModel = "openai/whisper-large-v3-turbo",
+            maxSizeBytes = 600_000_000L,
+            notes = "Flagship Turbo Q4_K GGML for high-RAM phones/macOS/desktop (Whisper-large-v3-turbo 809M target ~480 MB; exceeds v2 30 MB cap)"
+        ),
+        V3OfflineArtifact(
+            id = "shobdo-asr-v3-flagship-ggml-q5_0",
+            repoId = V3_ASR_FLAGSHIP_REPO,
+            relativePath = "gguf/ggml-shobdo-asr-v3-q5_0.bin",
+            format = "ggml",
+            quantization = "Q5_0",
+            baseModel = "openai/whisper-large-v3-turbo",
+            maxSizeBytes = 700_000_000L,
+            notes = "Flagship Turbo Q5_0 GGML for macOS/Windows/Linux (Whisper-large-v3-turbo 809M target ~580 MB; exceeds v2 30 MB cap)"
+        ),
+        V3OfflineArtifact(
+            id = "shobdo-asr-v3-flagship-ct2-int8",
+            repoId = V3_ASR_FLAGSHIP_REPO,
+            relativePath = "ct2-int8/",
+            format = "ctranslate2",
+            quantization = "INT8",
+            baseModel = "openai/whisper-large-v3-turbo",
+            maxSizeBytes = 1_100_000_000L,
+            isDirectory = true,
+            notes = "Flagship Turbo CTranslate2 INT8 bundle for faster-whisper (~820 MB target; exceeds v2 30 MB cap)"
+        ),
+        V3OfflineArtifact(
+            id = "shobdo-asr-v3-flagship-onnx-int8",
+            repoId = V3_ASR_FLAGSHIP_REPO,
+            relativePath = "onnx-int8/",
+            format = "onnx",
+            quantization = "INT8",
+            baseModel = "openai/whisper-large-v3-turbo",
+            maxSizeBytes = 1_100_000_000L,
+            isDirectory = true,
+            notes = "Flagship Turbo ONNX INT8 bundle (~850-950 MB target; exceeds v2 30 MB cap)"
+        )
+    )
+
+    fun findV3Artifact(id: String): V3OfflineArtifact? =
+        V3_MOBILE_CATALOG.firstOrNull { it.id == id }
+
+    fun v3ArtifactsForRepo(repoId: String): List<V3OfflineArtifact> =
+        V3_MOBILE_CATALOG.filter { it.repoId == repoId }
 }

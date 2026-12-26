@@ -50,6 +50,9 @@ class TestExamplesAndPaper(unittest.TestCase):
         macros_path = PAPER_DIR / "generated" / "macros.tex"
         self.assertTrue(macros_path.is_file())
         defined = set(_MACRO_DEF_RE.findall(macros_path.read_text(encoding="ascii")))
+        v35_macros_path = PAPER_DIR / "generated" / "tables" / "v35_macros.tex"
+        if v35_macros_path.is_file():
+            defined |= set(_MACRO_DEF_RE.findall(v35_macros_path.read_text(encoding="ascii")))
         self.assertGreaterEqual(len(defined), 20)
         targets = sorted((PAPER_DIR / "sections").glob("*.tex")) + [p for p in (PAPER_DIR / "shobdo_paper.tex", PAPER_DIR / "main.tex") if p.is_file()]
         self.assertGreaterEqual(len(targets), 9)

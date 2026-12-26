@@ -440,6 +440,267 @@
       "pinned_rev": "main",
       "distillation_ok": false,
       "notes": "External SOTA VITS Bengali TTS Pareto benchmark baseline only (~36M params, ~145 MB, eval_only); strictly never trained or distilled into Shobdo."
+    },
+    {
+      "id": "Qwen/Qwen3-VL-4B-Instruct",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 Vision-Language backbone for Shobdo-Doc-v3 (Bangla handwriting, Porcha tables, DGDA prescriptions)."
+    },
+    {
+      "id": "Qwen/Qwen3-VL-8B-Instruct",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 8B Vision-Language backbone for high-VRAM Shobdo-Doc-v3 scaling."
+    },
+    {
+      "id": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 12Hz TTS backbone for Shobdo-TTS-v3 zero-shot Bangla voice cloning."
+    },
+    {
+      "id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 1.7B 12Hz TTS backbone for high-VRAM Shobdo-TTS-v3 scaling."
+    },
+    {
+      "id": "Qwen/Qwen3-TTS-Tokenizer-12Hz",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 12Hz discrete speech codec tokenizer for Shobdo-TTS-v3."
+    },
+    {
+      "id": "muhib-karim/shobdo-v3-asr",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/muhib-karim/shobdo-v3-asr",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "First-party Shobdo-ASR-v3 Bangla/Banglish/Dialect flagship checkpoint & exports."
+    },
+    {
+      "id": "muhib-karim/shobdo-v3-asr-mobile",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "First-party Shobdo-ASR-v3-Mobile 244M offline mobile dictation checkpoint & GGUF/CT2/ONNX exports."
+    },
+    {
+      "id": "muhib-karim/shobdo-v3-doc",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/muhib-karim/shobdo-v3-doc",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "First-party Shobdo-Doc-v3 Bangla handwriting, Porcha & prescription VLM adapter."
+    },
+    {
+      "id": "muhib-karim/shobdo-v3-tts",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/muhib-karim/shobdo-v3-tts",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "First-party Shobdo-TTS-v3 Bangladeshi Bangla zero-shot voice cloning checkpoint."
+    },
+    {
+      "id": "openai/whisper-large-v3",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/openai/whisper-large-v3",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated Apache-2.0 Whisper-large-v3 (1.55B) ASR backbone for Bangla LoRA and embedding adaptation."
+    },
+    {
+      "id": "kawshikbuet17/bengali-telecom-customer-care-speech",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/kawshikbuet17/bengali-telecom-customer-care-speech",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated CC-BY-4.0 Bangladeshi Bengali telecom customer-care speech ASR corpus (v1) for telephony robustness."
+    },
+    {
+      "id": "kawshikbuet17/bengali-telecom-customer-care-speech-v2",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/kawshikbuet17/bengali-telecom-customer-care-speech-v2",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated CC-BY-4.0 Bangladeshi Bengali telecom customer-care speech ASR corpus (v2) expanding telephony speech."
+    },
+    {
+      "id": "akhikhan123/BanglaEnglishMixedAsrDataset",
+      "kind": "dataset",
+      "spdx": "MIT",
+      "canonical_url": "https://huggingface.co/datasets/akhikhan123/BanglaEnglishMixedAsrDataset",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated MIT Bangla-English code-mixed ASR dataset for Banglish speech recognition."
+    },
+    {
+      "id": "amithm3/shrutilipi",
+      "kind": "dataset",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/datasets/amithm3/shrutilipi",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated Apache-2.0 HF parquet mirror of AI4Bharat Shrutilipi (CC-BY-4.0) with 302,349 Bengali train + 37,602 validation clips."
+    },
+    {
+      "id": "fsicoli/common_voice_22_0",
+      "kind": "dataset",
+      "spdx": "CC0-1.0",
+      "canonical_url": "https://huggingface.co/datasets/fsicoli/common_voice_22_0",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Mozilla Common Voice 22.0 Bengali (bn) CC0-1.0 ungated crowd-mic ASR corpus (44,560 validated + 999,246 other)."
+    },
+    {
+      "id": "google/fleurs-r",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/google/fleurs-r",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Restored Google FLEURS bn_in speech recognition corpus (CC-BY-4.0)."
+    },
+    {
+      "id": "muhib-karim/shobdo-v3-asr-corpus",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/muhib-karim/shobdo-v3-asr-corpus",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "First-party pre-packed clean-room 16kHz FLAC Parquet ASR training corpus cache with locked eval splits."
+    },
+    {
+      "id": "openai/whisper-medium",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/openai/whisper-medium",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated Apache-2.0 Whisper-medium (769M) ASR backbone for full fine-tuning."
+    },
+    {
+      "id": "facebook/w2v-bert-2.0",
+      "kind": "model",
+      "spdx": "MIT",
+      "canonical_url": "https://huggingface.co/facebook/w2v-bert-2.0",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "MIT 600M Conformer self-supervised encoder for native Bengali CTC + KenLM ASR."
+    },
+    {
+      "id": "Qwen/Qwen3-ASR-0.6B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-ASR-0.6B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 Qwen3-ASR 0.6B multilingual ASR backbone with native Bengali BPE."
+    },
+    {
+      "id": "Qwen/Qwen3-ASR-1.7B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-ASR-1.7B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 Qwen3-ASR 1.7B multilingual ASR backbone with native Bengali BPE."
+    },
+    {
+      "id": "Qwen/Qwen3-0.6B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-0.6B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 lightweight 0.6B language model for offline N-best Bangla ASR rescoring / GEC."
+    },
+    {
+      "id": "muhib-karim/shobdo-v3-asr-ctc",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/muhib-karim/shobdo-v3-asr-ctc",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "First-party Shobdo-W2VBERT-v3 Bengali CTC + 5-gram KenLM + ONNX INT8 ASR model."
+    },
+    {
+      "id": "muhib-karim/shobdo-v3-asr-qwen",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/muhib-karim/shobdo-v3-asr-qwen",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "First-party Shobdo-Qwen3-ASR-v3 Bengali speech recognition model."
+    },
+    {
+      "id": "muhib-karim/shobdo-v3-rescorer",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/muhib-karim/shobdo-v3-rescorer",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "First-party clean-room Bangla 5-gram KenLM binary and N-best rescorer."
+    },
+    {
+      "id": "bengaliAI/tugstugi_bengaliai-asr_whisper-medium",
+      "kind": "eval_only",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/bengaliAI/tugstugi_bengaliai-asr_whisper-medium",
+      "pinned_rev": "main",
+      "distillation_ok": false,
+      "notes": "External SOTA Kaggle Bengali.AI 1st-place head-to-head eval comparator ONLY; never trained or distilled into Shobdo."
+    },
+    {
+      "id": "espnet/yodas3.1",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/espnet/yodas3.1",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "ESPnet YODAS 3.1 Bengali CC-BY-4.0 YouTube speech shards filtered strictly to transcript_lang=bn and locale_lang=bn."
+    },
+    {
+      "id": "ai4bharat/IndicVoices",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/ai4bharat/IndicVoices",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "AI4Bharat IndicVoices Bengali CC-BY-4.0 conversational and extempore speech corpus (auto-gated)."
+    },
+    {
+      "id": "Qwen/Qwen3-1.7B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-1.7B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Base Qwen3-1.7B model for Bangla Generative Error Correction (GER)."
     }
   ]
 }

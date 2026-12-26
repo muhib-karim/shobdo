@@ -231,7 +231,7 @@ class TestBenchV5TwelveModalities(unittest.TestCase):
                 self.assertNotIn("[DRY-RUN PREVIEW]", svg)
 
         committed_svgs = sorted((REPO_ROOT / "docs" / "charts").glob("*.svg"))
-        self.assertEqual(len(committed_svgs), 44)
+        self.assertEqual(len(committed_svgs), 46)
         for name in (SVG_VIBE_NAME, SVG_RANK_NAME):
             p = REPO_ROOT / "docs" / "charts" / name
             self.assertTrue(p.is_file(), f"Missing {p}")

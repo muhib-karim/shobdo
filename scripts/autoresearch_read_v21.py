@@ -885,10 +885,7 @@ class ParallelReadBatchPrefetcher:
         except Exception as exc:
             self._put_item(exc)
         finally:
-            try:
-                self._q.put_nowait(None)
-            except queue.Full:
-                pass
+            self._put_item(None)
 
     def next_batch(self) -> tuple[int, Any] | None:
         if (item := self._q.get()) is None:

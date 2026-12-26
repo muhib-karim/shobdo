@@ -107,6 +107,9 @@ class TestPaperIntegrity(unittest.TestCase):
 
     def test_all_shobdo_macros_defined_without_placeholders_or_hardcoded_percentages(self) -> None:
         defined = dict(_MACRO_DEF_RE.findall(_strip_latex_comments((PAPER_DIR / "generated" / "macros.tex").read_text(encoding="ascii"))))
+        v35_mp = PAPER_DIR / "generated" / "tables" / "v35_macros.tex"
+        if v35_mp.is_file():
+            defined.update(_MACRO_DEF_RE.findall(_strip_latex_comments(v35_mp.read_text(encoding="ascii"))))
         self.assertGreaterEqual(len(defined), 25)
         self.assertEqual({k: v for k, v in defined.items() if not v.strip() or _BAD_MACRO_VAL_RE.search(v)}, {})
         undef, pcts = [], []
