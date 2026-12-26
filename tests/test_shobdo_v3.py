@@ -3239,10 +3239,11 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
             side_effect=lambda cmd, **_kw: refresh_cmds.append(list(cmd)) or subprocess.CompletedProcess(cmd, 0, stdout="", stderr=""),
         ):
             ar_mod._refresh_report_best_effort()
-        self.assertEqual(len(refresh_cmds), 2)
-        self.assertIn("scripts.reporting.cli", refresh_cmds[1])
-        self.assertIn("--target", refresh_cmds[1])
-        self.assertIn("charts", refresh_cmds[1])
+        self.assertEqual(len(refresh_cmds), 3)
+        self.assertIn("scripts/v3/build_wer_trend.py", refresh_cmds[0][1])
+        self.assertIn("scripts.reporting.cli", refresh_cmds[2])
+        self.assertIn("--target", refresh_cmds[2])
+        self.assertIn("charts", refresh_cmds[2])
 
         git_seen: list[list[str]] = []
 
