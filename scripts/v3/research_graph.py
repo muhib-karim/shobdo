@@ -2335,6 +2335,43 @@ def propose_next_experiments(
             ],
         })
 
+    # External Rambler baseline: evaluate the exact model shipping in Rambler
+    # Offline Voice (SayedShaun/bangla-zipformer-onnx) on Shobdo's locked five
+    # splits so the team has a directly comparable WER target.
+    for v8_ext_id, v8_ext_prec, v8_ext_acct, v8_ext_mb in (
+        ("V8-RAMBLER-ZIPFORMER-01", "int8", "muhib", 71.0),
+        ("V8-RAMBLER-ZIPFORMER-02", "fp32", "karim", 254.0),
+    ):
+        if (
+            v8_ext_id not in done_or_queued
+            and not families.get("asr_sota_bench::root", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": v8_ext_id,
+                "parent_id": "V5-ENS-EVAL-04",
+                "track": "asr_sota_bench",
+                "preferred_account": v8_ext_acct,
+                "session_prefix": f"shobdo-v8-rambler-zipformer-{v8_ext_prec}",
+                "hf_repo": "muhib-karim/shobdo-v3-asr",
+                "hf_subdir": "",
+                "local_dir": f"results/v3/rambler_zipformer_{v8_ext_prec}",
+                "script": "scripts/v3/eval_external_baseline_v3.py",
+                "tiers": "CPU-HM,CPU",
+                "keep_warm": False,
+                "max_hours": 1.5,
+                "model_size_mb": v8_ext_mb,
+                "mutation": "wave8_rambler_zipformer_external_eval",
+                "hypothesis": f"Evaluate Rambler's shipped zipformer-bn ONNX ({v8_ext_prec}, beam) on Shobdo's locked five splits for an apples-to-apples WER target",
+                "args": [
+                    "--model-repo", "SayedShaun/bangla-zipformer-onnx",
+                    "--precision", v8_ext_prec,
+                    "--decoding", "beam",
+                    "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                    "--eval-n", "100",
+                    "--out-dir", "/content/v3_out",
+                ],
+            })
+
     if (
         str((nodes.get("V8-PSEUDO-100K-01") or {}).get("status") or "") == "KEEP"
         and "V8-MOB-PSEUDO-04" not in done_or_queued

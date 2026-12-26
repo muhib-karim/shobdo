@@ -17,6 +17,31 @@ track bests into practical offline models.
 | W2V-BERT CTC | 56.24% | **39.03%** | <= 34% | CTC ONNX / INT8 path |
 | Generative error correction (GER) | 6.77% | **6.77%** | <= 5.5% | Qwen3-0.6B LoRA rescorer |
 
+## Rambler current Bangla model (target to beat)
+
+Rambler v44.x Offline Voice uses `SayedShaun/bangla-zipformer-onnx` INT8
+(`zipformer-bn-v2-int8`, CC BY-SA 4.0): a 65.5M-parameter non-streaming
+Zipformer2 transducer, 71 MB INT8, 62 ms/clip on 4 CPU threads. Its model card
+reports on its own held-out test set (10,485 utterances, 16.4 h):
+
+| Variant | Test WER | Test CER | Strip-punctuation WER |
+| :--- | ---: | ---: | ---: |
+| int8 + beam (Rambler default) | **14.44%** | **4.32%** | **13.89%** |
+| int8 + greedy | 14.73% | 4.49% | 14.17% |
+| fp32 + beam | 14.40% | 4.32% | 13.85% |
+
+Per-source test WER from that card: IndicVoices 11.7%, OpenSLR-53 11.1%, Vaani
+24.7%, Kathbath 10.0%, Common Voice 14.4%, Shrutilipi 20.2%, FLEURS 14.6%,
+BEN10 78.4% (only 16 test utts / 6 train hours), OpenSLR-37 15.7%. Caveats:
+train/dev/test speaker separation was not verified, and the test mixture
+weights easy sources (IndicVoices 52% of training) heavily. Shobdo's locked
+five-split suite uses 100 utterances per split with fixed text normalization,
+so the headline numbers are not directly comparable. Two CPU jobs,
+`V8-RAMBLER-ZIPFORMER-01` (int8 beam) and `V8-RAMBLER-ZIPFORMER-02` (fp32
+beam), run the exact Rambler model on Shobdo's locked splits for an
+apples-to-apples WER target. The integration bar is to beat the Rambler
+baseline on the shared splits while keeping a practical export size.
+
 All values are read from the Karpathy ledger (`autoresearch/v3_results.tsv`) and
 rendered continuously to [`docs/WER_TREND.md`](WER_TREND.md) and
 [`results/telemetry/wer_trend.json`](../results/telemetry/wer_trend.json). Composite formulas:
@@ -75,12 +100,14 @@ while silently regressing hard slices.
 | `V8-FLAG-CUDA-FULL-03` | `asr_flagship` | `V8-FLAG-CUDA-FULL-02` KEEP | A100,G4,L4 | 4.0 | Flagship full FT leg 3 to 48k steps |
 | `V8-QWEN3-17B-LORA-03` | `asr_qwen3` | always queued | H100,A100,G4,L4 | 4.0 | Qwen3-ASR 1.7B continuation on expanded corpus |
 | `V8-ENS-SUPER-07` | `asr_ensemble` | V7 ensemble done and a V7/V8 KEEP exists | L4,G4,A100,T4-HM | 4.5 | Second-generation ROVER + KenLM + GER pool |
+| `V8-RAMBLER-ZIPFORMER-01` | `asr_sota_bench` | always queued | CPU-HM,CPU | 1.5 | Exact Rambler int8 Zipformer baseline on Shobdo splits |
+| `V8-RAMBLER-ZIPFORMER-02` | `asr_sota_bench` | always queued | CPU-HM,CPU | 1.5 | Exact Rambler fp32 Zipformer baseline on Shobdo splits |
 
 ## Runtime contract
 
 - Daemon: `scripts/v3/autoresearch_v3.py --adopt-active --max-experiments 9999`.
 - Supervisor: `scripts/v3/fleet_supervisor.sh` runs the daemon in a restart loop, drops stale local pollers on exit, and re-adopts live `shobdo-*` sessions automatically.
-- Account caps: `SHOBDO_MAX_CONCURRENT_VMS=10`, `SHOBDO_MAX_PER_ACCOUNT=5`.
+- Account caps: `SHOBDO_MAX_CONCURRENT_VMS=8`, `SHOBDO_MAX_PER_ACCOUNT=4` (7-8 concurrent sessions target across the two accounts, with two accelerators per account plus CPU workers).
 - Credit guard: `SHOBDO_MIN_CU_RESERVE=90`, `SHOBDO_LOW_CU_ALERT=150`.
 - Lanes: GPU (T4/L4/A100/G4), TPU (V5E1/V6E1) and CPU (corpus, KenLM, exports).
 - No foreign Colab sessions are touched; adoption uses only `shobdo-*` sessions.

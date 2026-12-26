@@ -922,7 +922,7 @@ def _readme_project_1000x_section(repo_root: Path) -> str:
             "[![Project 1000x](https://img.shields.io/badge/Project-1000x-B8292F?style=flat-square)](docs/PROJECT_1000X.md)",
             "[![Live Ledger](https://img.shields.io/badge/Karpathy-Ledger-9A6012?style=flat-square)](autoresearch/v3_results.tsv)",
             "",
-            "**Shobdo 1000x** is the autonomous long-horizon ASR program behind the `feat/shobdo-v3-flagship` branch: two free Colab accounts (5+5 runtime slots), a self-driving experiment DAG, a locked five-split clean-room evaluation suite, and a continuous WER ledger that feeds practical offline exports. Every KEEP automatically refreshes the model cards, HF Space, and the [WER Trend Board](docs/WER_TREND.md).",
+            "**Shobdo 1000x** is the autonomous long-horizon ASR program behind the `feat/shobdo-v3-flagship` branch: two free Colab accounts (up to 8 concurrent runtime slots, 4 per account), a self-driving experiment DAG, a locked five-split clean-room evaluation suite, and a continuous WER ledger that feeds practical offline exports. Every KEEP automatically refreshes the model cards, HF Space, and the [WER Trend Board](docs/WER_TREND.md).",
             "",
             md_table(["Track", "Baseline", "Current best", "Target", "Live experiment"], "lcccl", rows),
             "",

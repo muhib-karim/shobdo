@@ -16,8 +16,8 @@ echo "$$" > "${SUPERVISOR_PID_PATH}"
 
 export SHOBDO_MIN_CU_RESERVE="${SHOBDO_MIN_CU_RESERVE:-90}"
 export SHOBDO_LOW_CU_ALERT="${SHOBDO_LOW_CU_ALERT:-150}"
-export SHOBDO_MAX_CONCURRENT_VMS="${SHOBDO_MAX_CONCURRENT_VMS:-10}"
-export SHOBDO_MAX_PER_ACCOUNT="${SHOBDO_MAX_PER_ACCOUNT:-5}"
+export SHOBDO_MAX_CONCURRENT_VMS="${SHOBDO_MAX_CONCURRENT_VMS:-8}"
+export SHOBDO_MAX_PER_ACCOUNT="${SHOBDO_MAX_PER_ACCOUNT:-4}"
 
 while true; do
   # On a daemon restart, drop stale local launchers so the fresh daemon can

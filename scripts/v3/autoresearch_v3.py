@@ -663,12 +663,22 @@ def evaluate_experiment_outcome(
         if rc == 0 and isinstance(exp_data, dict):
             asr_map = exp_data.get("asr") or {}
             ok_n = sum(1 for v in asr_map.values() if isinstance(v, dict) and v.get("status") != "error")
+            details = []
+            for model_name, m_val in asr_map.items():
+                if not isinstance(m_val, dict) or m_val.get("status") == "error":
+                    continue
+                mob = m_val.get("mobile_composite_wer_pct")
+                flag = m_val.get("flagship_composite_wer_pct")
+                m4 = m_val.get("mean4_wer_pct")
+                if mob is not None or flag is not None:
+                    details.append(f"{model_name}:mobile={mob},flagship={flag},mean4={m4}")
+            sec = f"asr_ok={ok_n};total={len(asr_map)}" + (";" + ";".join(details) if details else "")
             return {
                 "status": "KEEP",
                 "primary_metric": "sota_models_ok",
                 "primary_val": str(ok_n),
                 "step_or_epoch": "bench",
-                "secondary_summary": f"asr_ok={ok_n};total={len(asr_map)}",
+                "secondary_summary": sec,
                 "score": float(ok_n),
                 "promote": False,
                 "fleurs_wer": None,

@@ -2505,6 +2505,8 @@ class TestWave8Project1000x(unittest.TestCase):
         }
         for eid in (
             "V8-PSEUDO-100K-01",
+            "V8-RAMBLER-ZIPFORMER-01",
+            "V8-RAMBLER-ZIPFORMER-02",
             "V8-MOB-APEX-02",
             "V8-MOB-CLEAN-DICTATION-06",
             "V8-FLAG-CUDA-FULL-02",
@@ -2526,6 +2528,12 @@ class TestWave8Project1000x(unittest.TestCase):
         self.assertIn("--out-rel", pseudo["args"])
         self.assertEqual(pseudo["args"][pseudo["args"].index("--out-rel") + 1], "pseudo/consensus_100k_v1.parquet")
         self.assertEqual(pseudo["args"][pseudo["args"].index("--max-clips") + 1], "100000")
+        ext = props["V8-RAMBLER-ZIPFORMER-01"]
+        self.assertEqual(ext["script"], "scripts/v3/eval_external_baseline_v3.py")
+        self.assertEqual(ext["tiers"], "CPU-HM,CPU")
+        self.assertEqual(ext["args"][ext["args"].index("--precision") + 1], "int8")
+        self.assertEqual(ext["args"][ext["args"].index("--model-repo") + 1], "SayedShaun/bangla-zipformer-onnx")
+        self.assertEqual(props["V8-RAMBLER-ZIPFORMER-02"]["args"][props["V8-RAMBLER-ZIPFORMER-02"]["args"].index("--precision") + 1], "fp32")
         apex = props["V8-MOB-APEX-02"]
         self.assertEqual(apex["args"][apex["args"].index("--max-steps") + 1], "42000")
         self.assertIn("--full-finetune", apex["args"])
@@ -2620,6 +2628,37 @@ class TestWave8Project1000x(unittest.TestCase):
         )
         self.assertEqual(args.out_rel, "pseudo/custom.parquet")
         self.assertEqual(args.extra_candidates, "repo::sub")
+
+    def test_external_rambler_baseline_outcome_reports_comparable_wer(self) -> None:
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_wave8_ext")
+        ext = load_script_module(
+            REPO_ROOT / "scripts" / "v3" / "eval_external_baseline_v3.py", "shobdo_test_ext_baseline"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            self.assertEqual(
+                ext.main(["--dry-run", "--out-dir", td, "--precision", "int8"]),
+                0,
+            )
+        payload = {
+            "asr": {
+                "rambler_zipformer_int8_beam": {
+                    "status": "ok",
+                    "mobile_composite_wer_pct": 14.44,
+                    "flagship_composite_wer_pct": 18.1,
+                    "mean4_wer_pct": 20.2,
+                }
+            }
+        }
+        out = ar.evaluate_experiment_outcome(
+            {"exp_id": "V8-RAMBLER-ZIPFORMER-01", "track": "asr_sota_bench", "hf_repo": "x", "hf_subdir": ""},
+            payload,
+            None,
+            None,
+            rc=0,
+        )
+        self.assertEqual(out["status"], "KEEP")
+        self.assertEqual(out["primary_metric"], "sota_models_ok")
+        self.assertIn("rambler_zipformer_int8_beam:mobile=14.44", out["secondary_summary"])
 
 
 if __name__ == "__main__":
