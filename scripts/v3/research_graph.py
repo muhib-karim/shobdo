@@ -2279,6 +2279,460 @@ def propose_next_experiments(
         full3["args"] = f3_args
         proposals.append(full3)
 
+    # 0f. Wave-8 "Project 1000x" autonomous frontier:
+    # self-training at 100k scale, corpus-long continuations, clean dictation
+    # specialist, Qwen3 1.7B continuation, and a second-generation ROVER pool.
+    # Re-declare the wave-7 training presets here so this block is independent
+    # of the corpus_ready gate that scopes the Wave-7 proposals above.
+    w4_corpus_args = [
+        "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+        "--max-subak-shards", "47",
+        "--max-indictts", "15000",
+        "--max-ben10", "15000",
+        "--max-cv", "80000",
+        "--cv-repo", "fsicoli/common_voice_22_0",
+        "--max-telecom", "25000",
+        "--max-banglish", "10000",
+        "--max-shrutilipi", "300000",
+        "--eval-n", "100",
+        "--include-fleurs-train",
+        "--source-balanced",
+    ]
+    w7_mob_sw = (
+        "subakko=0.20,kathbath=0.13,indicvoices_r=0.12,vaani=0.12,shrutilipi=0.14,"
+        "ben10=0.16,rasa=0.05,common_voice=0.04,telecom=0.03,fleurs_train=0.02,"
+        "fleurs_r=0.01,yodas31=0.15,vaani_ext=0.10,indicvoices=0.12"
+    )
+    w7_sw = (
+        "subakko=0.20,kathbath=0.13,indicvoices_r=0.12,vaani=0.12,shrutilipi=0.14,"
+        "ben10=0.14,rasa=0.05,common_voice=0.04,telecom=0.03,fleurs_train=0.02,"
+        "fleurs_r=0.01,yodas31=0.15,vaani_ext=0.10,indicvoices=0.12"
+    )
+    if (
+        "V8-PSEUDO-100K-01" not in done_or_queued
+        and not families.get("asr_pseudo::root", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V8-PSEUDO-100K-01",
+            "parent_id": "V5-ENS-EVAL-04",
+            "track": "asr_pseudo",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v8-pseudo-100k",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_pseudo_100k",
+            "script": "scripts/v3/model_soup_v3.py",
+            "tiers": "L4,G4,A100,T4-HM,T4",
+            "max_hours": 5.0,
+            "model_size_mb": 1550.0,
+            "mutation": "wave8_pseudo_consensus_100k",
+            "hypothesis": "Generate up to 100k high-agreement consensus pseudo-labels from unlabeled CommonVoice 22 other split using flagship and W2V-BERT CTC teachers",
+            "args": [
+                "--mode", "pseudo",
+                "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                "--max-clips", "100000",
+                "--out-rel", "pseudo/consensus_100k_v1.parquet",
+            ],
+        })
+
+    if (
+        str((nodes.get("V8-PSEUDO-100K-01") or {}).get("status") or "") == "KEEP"
+        and "V8-MOB-PSEUDO-04" not in done_or_queued
+        and not families.get("asr_mobile::challengers/v8_mobile_pseudo100k", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V8-MOB-PSEUDO-04",
+            "parent_id": "V8-PSEUDO-100K-01",
+            "track": "asr_mobile",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v8-mob-pseudo",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+            "hf_subdir": "challengers/v8_mobile_pseudo100k",
+            "local_dir": "results/v3/v8-mob-pseudo-04",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "T4-HM,T4,L4",
+            "max_hours": 4.0,
+            "model_size_mb": 185.0,
+            "mutation": "wave8_mobile_pseudo100k_distill",
+            "hypothesis": "Noisy-student fine-tune Whisper-small from the mobile incumbent with up to 100k consensus pseudo-labels from unlabeled audio",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
+                "--hf-subdir", "challengers/v8_mobile_pseudo100k",
+                "--warm-start-root",
+                "--base-model", "openai/whisper-small",
+                "--full-finetune",
+                "--pseudo-manifest", "muhib-karim/shobdo-v3-asr-corpus::pseudo/consensus_100k_v1.parquet",
+                "--max-steps", "32000",
+                "--max-minutes", "200",
+                "--eval-every", "400",
+                "--lr", "7.50e-06",
+                "--model-dropout", "0.09",
+                "--speed-perturb-prob", "0.25",
+                "--pack-audio-prob", "0.30",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--specaug-prob", "0.55",
+                "--label-smoothing", "0.03",
+                "--eval-beams", "4",
+                "--noise-prob", "0.22",
+                "--skip-initial-eval",
+                "--source-weights", w7_mob_sw,
+                *w4_corpus_args,
+            ],
+        })
+
+    if (
+        str((nodes.get("V8-PSEUDO-100K-01") or {}).get("status") or "") == "KEEP"
+        and "V8-FLAG-PSEUDO-05" not in done_or_queued
+        and not families.get("asr_flagship::challengers/asr_v8_pseudo100k_lora", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V8-FLAG-PSEUDO-05",
+            "parent_id": "V8-PSEUDO-100K-01",
+            "track": "asr_flagship",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v8-flag-pseudo",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v8_pseudo100k_lora",
+            "local_dir": "results/v3/v8-flagship-pseudo-lora",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "T4-HM,T4,L4,G4,A100",
+            "max_hours": 4.0,
+            "model_size_mb": 1550.0,
+            "mutation": "wave8_flagship_pseudo100k_lora",
+            "hypothesis": "Warm-start flagship LoRA r=64 with 100k consensus pseudo-labels for self-training gains on the 1500h+ corpus",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v8_pseudo100k_lora",
+                "--base-model", "openai/whisper-large-v3-turbo",
+                "--lora-r", "64",
+                "--lora-train-embeddings",
+                "--warm-start-root",
+                "--pseudo-manifest", "muhib-karim/shobdo-v3-asr-corpus::pseudo/consensus_100k_v1.parquet",
+                "--max-steps", "11000",
+                "--max-minutes", "200",
+                "--eval-every", "400",
+                "--lr", "1.70e-05",
+                "--speed-perturb-prob", "0.25",
+                "--pack-audio-prob", "0.30",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--specaug-prob", "0.50",
+                "--label-smoothing", "0.03",
+                "--eval-beams", "4",
+                "--noise-prob", "0.22",
+                "--skip-initial-eval",
+                "--source-weights", w7_sw,
+                *w4_corpus_args,
+            ],
+        })
+
+    if (
+        str((nodes.get("V7-CORPUS-YODAS-2500H") or {}).get("status") or "") == "KEEP"
+        and str((nodes.get("V7-MOB-1426H-APEX-01") or {}).get("status") or "") in ("KEEP", "DISCARD")
+        and "V8-MOB-APEX-02" not in done_or_queued
+        and not families.get("asr_mobile::root", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V8-MOB-APEX-02",
+            "parent_id": "V7-MOB-1426H-APEX-01",
+            "track": "asr_mobile",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v8-mob-apex",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+            "hf_subdir": "",
+            "local_dir": "results/v3/v8-mob-apex-02",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "T4-HM,T4,L4",
+            "max_hours": 4.0,
+            "model_size_mb": 185.0,
+            "mutation": "wave8_mobile_2500h_apex_continue",
+            "hypothesis": "Continue Whisper-small full FT from the mobile incumbent on the ~2,500h corpus for 42k steps at a cooled learning rate",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
+                "--base-model", "openai/whisper-small",
+                "--full-finetune",
+                "--max-steps", "42000",
+                "--max-minutes", "200",
+                "--eval-every", "400",
+                "--lr", "6.50e-06",
+                "--model-dropout", "0.08",
+                "--speed-perturb-prob", "0.25",
+                "--pack-audio-prob", "0.30",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--specaug-prob", "0.55",
+                "--label-smoothing", "0.03",
+                "--eval-beams", "4",
+                "--noise-prob", "0.22",
+                "--skip-initial-eval",
+                "--source-weights", w7_mob_sw,
+                *w4_corpus_args,
+            ],
+        })
+
+    w8_mob_clean_sw = (
+        "subakko=0.24,kathbath=0.18,shrutilipi=0.16,indicvoices_r=0.12,vaani=0.10,"
+        "vaani_ext=0.10,yodas31=0.12,common_voice=0.08,fleurs_train=0.04,fleurs_r=0.03,"
+        "ben10=0.08,rasa=0.05,indicvoices=0.10,telecom=0.03,banglish=0.03"
+    )
+    if (
+        str((nodes.get("V6-CORPUS-YODAS-2500H") or {}).get("status") or "") == "KEEP"
+        and "V8-MOB-CLEAN-DICTATION-06" not in done_or_queued
+        and not families.get("asr_mobile::challengers/v8_mobile_clean_dictation", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V8-MOB-CLEAN-DICTATION-06",
+            "parent_id": "V5-MOB-1300H-PUSH-M7",
+            "track": "asr_mobile",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v8-mob-clean",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+            "hf_subdir": "challengers/v8_mobile_clean_dictation",
+            "local_dir": "results/v3/v8-mob-clean-dictation-06",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "T4-HM,T4,L4",
+            "max_hours": 4.0,
+            "model_size_mb": 185.0,
+            "mutation": "wave8_mobile_clean_dictation_specialist",
+            "hypothesis": "Clean-dictation Whisper-small specialist with low noise augmentation and clean-source skew, warm-started from the 16.98% mobile incumbent",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
+                "--hf-subdir", "challengers/v8_mobile_clean_dictation",
+                "--warm-start-root",
+                "--base-model", "openai/whisper-small",
+                "--full-finetune",
+                "--max-steps", "34000",
+                "--max-minutes", "200",
+                "--eval-every", "400",
+                "--lr", "7.00e-06",
+                "--model-dropout", "0.08",
+                "--speed-perturb-prob", "0.18",
+                "--pack-audio-prob", "0.35",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--specaug-prob", "0.45",
+                "--label-smoothing", "0.03",
+                "--eval-beams", "4",
+                "--noise-prob", "0.12",
+                "--skip-initial-eval",
+                "--source-weights", w8_mob_clean_sw,
+                *w4_corpus_args,
+            ],
+        })
+
+    if (
+        str((nodes.get("V8-MOB-APEX-02") or {}).get("status") or "") == "KEEP"
+        and "V8-MOB-ULTIMATE-07" not in done_or_queued
+        and not families.get("asr_mobile::root", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V8-MOB-ULTIMATE-07",
+            "parent_id": "V8-MOB-APEX-02",
+            "track": "asr_mobile",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v8-mob-ultimate",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+            "hf_subdir": "",
+            "local_dir": "results/v3/v8-mob-ultimate-07",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "T4-HM,T4,L4",
+            "max_hours": 4.0,
+            "model_size_mb": 185.0,
+            "mutation": "wave8_mobile_ultimate_50k",
+            "hypothesis": "Final long-horizon Whisper-small full FT push from the Wave-8 apex incumbent to 50k steps at 6e-6",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
+                "--base-model", "openai/whisper-small",
+                "--full-finetune",
+                "--max-steps", "50000",
+                "--max-minutes", "200",
+                "--eval-every", "400",
+                "--lr", "6.00e-06",
+                "--model-dropout", "0.08",
+                "--speed-perturb-prob", "0.25",
+                "--pack-audio-prob", "0.30",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--specaug-prob", "0.55",
+                "--label-smoothing", "0.03",
+                "--eval-beams", "4",
+                "--noise-prob", "0.22",
+                "--skip-initial-eval",
+                "--source-weights", w7_mob_sw,
+                *w4_corpus_args,
+            ],
+        })
+
+    if (
+        str((nodes.get("V7-CORPUS-YODAS-2500H") or {}).get("status") or "") == "KEEP"
+        and str((nodes.get("V7-FLAG-CUDA-FULL-01") or {}).get("status") or "") == "KEEP"
+        and "V8-FLAG-CUDA-FULL-02" not in done_or_queued
+        and not families.get("asr_flagship::challengers/asr_v7_turbo_full_cuda", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V8-FLAG-CUDA-FULL-02",
+            "parent_id": "V7-FLAG-CUDA-FULL-01",
+            "track": "asr_flagship",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v8-flag-cuda",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v7_turbo_full_cuda",
+            "local_dir": "results/v3/v8-flagship-cuda-full",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "A100,G4,L4",
+            "max_hours": 4.0,
+            "model_size_mb": 1550.0,
+            "mutation": "wave8_flagship_cuda_full_continue",
+            "hypothesis": "Continue the CUDA full fine-tune of Whisper-large-v3-turbo to 32k steps at cooled lr on the ~2,500h corpus",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v7_turbo_full_cuda",
+                "--base-model", "openai/whisper-large-v3-turbo",
+                "--full-finetune",
+                "--max-steps", "32000",
+                "--max-minutes", "200",
+                "--eval-every", "500",
+                "--lr", "8.00e-06",
+                "--model-dropout", "0.06",
+                "--speed-perturb-prob", "0.25",
+                "--pack-audio-prob", "0.30",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--specaug-prob", "0.50",
+                "--label-smoothing", "0.03",
+                "--eval-beams", "4",
+                "--noise-prob", "0.22",
+                "--skip-initial-eval",
+                "--source-weights", w7_sw,
+                *w4_corpus_args,
+            ],
+        })
+
+    if (
+        str((nodes.get("V8-FLAG-CUDA-FULL-02") or {}).get("status") or "") == "KEEP"
+        and "V8-FLAG-CUDA-FULL-03" not in done_or_queued
+        and not families.get("asr_flagship::challengers/asr_v7_turbo_full_cuda", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V8-FLAG-CUDA-FULL-03",
+            "parent_id": "V8-FLAG-CUDA-FULL-02",
+            "track": "asr_flagship",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v8-flag-cuda3",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v7_turbo_full_cuda",
+            "local_dir": "results/v3/v8-flagship-cuda-full-03",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "A100,G4,L4",
+            "max_hours": 4.0,
+            "model_size_mb": 1550.0,
+            "mutation": "wave8_flagship_cuda_full_48k",
+            "hypothesis": "Third CUDA full-FT leg for Whisper-large-v3-turbo to 48k steps at 6e-6 for long-horizon WER reduction",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v7_turbo_full_cuda",
+                "--base-model", "openai/whisper-large-v3-turbo",
+                "--full-finetune",
+                "--max-steps", "48000",
+                "--max-minutes", "200",
+                "--eval-every", "500",
+                "--lr", "6.00e-06",
+                "--model-dropout", "0.06",
+                "--speed-perturb-prob", "0.25",
+                "--pack-audio-prob", "0.30",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--specaug-prob", "0.50",
+                "--label-smoothing", "0.03",
+                "--eval-beams", "4",
+                "--noise-prob", "0.22",
+                "--skip-initial-eval",
+                "--source-weights", w7_sw,
+                *w4_corpus_args,
+            ],
+        })
+
+    if (
+        "V8-QWEN3-17B-LORA-03" not in done_or_queued
+        and not families.get("asr_qwen3::root", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V8-QWEN3-17B-LORA-03",
+            "parent_id": "V3-QWEN3-ASR-17B-01-M5-M1-M2-M1-M1-M1-M1",
+            "track": "asr_qwen3",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v8-qwen17b",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-qwen",
+            "hf_subdir": "",
+            "local_dir": "results/v3/v8-qwen3-17b-lora-03",
+            "script": "scripts/v3/train_qwen3_asr_v3.py",
+            "tiers": "H100,A100,G4,L4",
+            "max_hours": 4.0,
+            "model_size_mb": 1650.0,
+            "mutation": "wave8_qwen3_17b_2500h_continue",
+            "hypothesis": "Continue Qwen3-ASR-1.7B LoRA from the 34.29% incumbent on the expanded ~2,500h corpus at 6e-5 for 10k total steps",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr-qwen",
+                "--base-model", "Qwen/Qwen3-ASR-1.7B",
+                "--lora-r", "32",
+                "--max-steps", "10000",
+                "--max-minutes", "200",
+                "--eval-every", "500",
+                "--lr", "6.00e-05",
+                "--ema-decay", "0.999",
+                "--noise-prob", "0.22",
+                "--speed-perturb-prob", "0.20",
+                "--source-weights", w7_sw,
+                *w4_corpus_args,
+            ],
+        })
+
+    if (
+        (
+            str((nodes.get("V7-ENS-SUPER-06") or {}).get("status") or "") in ("KEEP", "DISCARD", "CRASH")
+            or str((nodes.get("V7-ENS-SUPER-06") or {}).get("status") or "") == ""
+        )
+        and any(
+            str((nodes.get(eid) or {}).get("status") or "") == "KEEP"
+            for eid in (
+                "V7-MOB-BEN10-01",
+                "V7-FLAG-BEN10-LORA-01",
+                "V7-FLAG-CUDA-FULL-01",
+                "V8-FLAG-PSEUDO-05",
+            )
+        )
+        and "V8-ENS-SUPER-07" not in done_or_queued
+        and not families.get("asr_ensemble::root", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V8-ENS-SUPER-07",
+            "parent_id": "V7-ENS-SUPER-06",
+            "track": "asr_ensemble",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v8-ens-super",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_ensemble_v8",
+            "script": "scripts/v3/model_soup_v3.py",
+            "tiers": "L4,G4,A100,T4-HM",
+            "max_hours": 4.5,
+            "model_size_mb": 4200.0,
+            "mutation": "wave8_rover_second_generation_pool",
+            "hypothesis": "Second-generation ROVER+KenLM+GER ensemble adding V7/V8 specialist Whisper challengers to the 26.92% incumbent",
+            "args": [
+                "--mode", "ensemble-eval",
+                "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                "--eval-beams", "4",
+                "--ger-repo", "muhib-karim/shobdo-v3-rescorer",
+                "--ger-subdir", "ger_qwen3_06b",
+                "--extra-candidates",
+                ("muhib-karim/shobdo-v3-asr::challengers/asr_v7_ben10_lora,"
+                 "muhib-karim/shobdo-v3-asr::challengers/asr_v7_yodas_lora,"
+                 "muhib-karim/shobdo-v3-asr::challengers/asr_v8_pseudo100k_lora"),
+            ],
+        })
+
     # 2. Evolutionary curriculum & step-extension mutations from KEEP ASR winners (branch-diverse top 6)
     asr_keeps = [
         n for n in nodes.values()

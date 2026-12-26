@@ -2477,5 +2477,150 @@ class TestWave7WerToZeroPush(unittest.TestCase):
                 os.environ["SHOBDO_MAX_CONCURRENT_VMS"] = old_vms
 
 
+class TestWave8Project1000x(unittest.TestCase):
+    def _graph(self) -> dict:
+        return {
+            "nodes": {
+                "V4-CORPUS-GATED-1500H": {"exp_id": "V4-CORPUS-GATED-1500H", "track": "asr_corpus", "status": "KEEP"},
+                "V6-CORPUS-YODAS-2500H": {"exp_id": "V6-CORPUS-YODAS-2500H", "track": "asr_corpus", "status": "KEEP"},
+                "V5-MOB-1300H-PUSH-M7": {"exp_id": "V5-MOB-1300H-PUSH-M7", "track": "asr_mobile", "status": "KEEP"},
+                "V5-ENS-EVAL-04": {"exp_id": "V5-ENS-EVAL-04", "track": "asr_ensemble", "status": "KEEP"},
+                "V6-ENS-SUPER-05": {"exp_id": "V6-ENS-SUPER-05", "track": "asr_ensemble", "status": "CRASH"},
+                "V7-CORPUS-YODAS-2500H": {"exp_id": "V7-CORPUS-YODAS-2500H", "track": "asr_corpus", "status": "KEEP"},
+                "V7-MOB-1426H-APEX-01": {"exp_id": "V7-MOB-1426H-APEX-01", "track": "asr_mobile", "status": "KEEP"},
+                "V7-FLAG-CUDA-FULL-01": {"exp_id": "V7-FLAG-CUDA-FULL-01", "track": "asr_flagship", "status": "KEEP"},
+                "V7-ENS-SUPER-06": {"exp_id": "V7-ENS-SUPER-06", "track": "asr_ensemble", "status": "KEEP"},
+            },
+            "edges": [],
+            "families": {},
+        }
+
+    def test_wave8_proposals_are_queued_gated_and_prioritized(self) -> None:
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_wave8")
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_wave8")
+        graph = self._graph()
+        props = {
+            p["exp_id"]: p
+            for p in rg.propose_next_experiments(graph, active_ids=set(), pending_ids=set(), corpus_ready=True)
+        }
+        for eid in (
+            "V8-PSEUDO-100K-01",
+            "V8-MOB-APEX-02",
+            "V8-MOB-CLEAN-DICTATION-06",
+            "V8-FLAG-CUDA-FULL-02",
+            "V8-QWEN3-17B-LORA-03",
+            "V8-ENS-SUPER-07",
+        ):
+            self.assertIn(eid, props)
+            self.assertEqual(ar._queue_priority_key({"exp_id": eid}), 0)
+            for field in ("tiers", "max_hours", "local_dir", "hypothesis", "script"):
+                self.assertTrue(props[eid].get(field), f"{eid} missing {field}")
+        # Gated children stay out until their parent records KEEP.
+        self.assertNotIn("V8-MOB-PSEUDO-04", props)
+        self.assertNotIn("V8-FLAG-PSEUDO-05", props)
+        self.assertNotIn("V8-MOB-ULTIMATE-07", props)
+        self.assertNotIn("V8-FLAG-CUDA-FULL-03", props)
+
+        pseudo = props["V8-PSEUDO-100K-01"]
+        self.assertEqual(pseudo["script"], "scripts/v3/model_soup_v3.py")
+        self.assertIn("--out-rel", pseudo["args"])
+        self.assertEqual(pseudo["args"][pseudo["args"].index("--out-rel") + 1], "pseudo/consensus_100k_v1.parquet")
+        self.assertEqual(pseudo["args"][pseudo["args"].index("--max-clips") + 1], "100000")
+        apex = props["V8-MOB-APEX-02"]
+        self.assertEqual(apex["args"][apex["args"].index("--max-steps") + 1], "42000")
+        self.assertIn("--full-finetune", apex["args"])
+        cuda = props["V8-FLAG-CUDA-FULL-02"]
+        self.assertEqual(cuda["args"][cuda["args"].index("--max-steps") + 1], "32000")
+        ens = props["V8-ENS-SUPER-07"]
+        self.assertIn("--extra-candidates", ens["args"])
+        extra_s = ens["args"][ens["args"].index("--extra-candidates") + 1]
+        self.assertIn("challengers/asr_v7_ben10_lora", extra_s)
+
+        graph["nodes"]["V8-PSEUDO-100K-01"] = {"exp_id": "V8-PSEUDO-100K-01", "track": "asr_pseudo", "status": "KEEP"}
+        props2 = {
+            p["exp_id"]: p
+            for p in rg.propose_next_experiments(graph, active_ids=set(), pending_ids=set(), corpus_ready=True)
+        }
+        for eid in ("V8-MOB-PSEUDO-04", "V8-FLAG-PSEUDO-05"):
+            self.assertIn(eid, props2)
+            args = props2[eid]["args"]
+            self.assertIn("--pseudo-manifest", args)
+            self.assertEqual(
+                args[args.index("--pseudo-manifest") + 1],
+                "muhib-karim/shobdo-v3-asr-corpus::pseudo/consensus_100k_v1.parquet",
+            )
+            self.assertIn("--warm-start-root", args)
+        self.assertNotIn("V8-MOB-ULTIMATE-07", props2)
+
+        graph["nodes"]["V8-MOB-APEX-02"] = {"exp_id": "V8-MOB-APEX-02", "track": "asr_mobile", "status": "KEEP"}
+        graph["nodes"]["V8-FLAG-CUDA-FULL-02"] = {"exp_id": "V8-FLAG-CUDA-FULL-02", "track": "asr_flagship", "status": "KEEP"}
+        props3 = {
+            p["exp_id"]: p
+            for p in rg.propose_next_experiments(graph, active_ids=set(), pending_ids=set(), corpus_ready=True)
+        }
+        self.assertIn("V8-MOB-ULTIMATE-07", props3)
+        self.assertIn("V8-FLAG-CUDA-FULL-03", props3)
+        self.assertEqual(props3["V8-MOB-ULTIMATE-07"]["args"][props3["V8-MOB-ULTIMATE-07"]["args"].index("--max-steps") + 1], "50000")
+
+    def test_wer_trend_board_collects_frontier_and_checks_freshness(self) -> None:
+        wt = load_script_module(REPO_ROOT / "scripts" / "v3" / "build_wer_trend.py", "shobdo_test_wer_trend")
+        tsv = "\n".join(
+            [
+                "exp_id\ttrack\thf_repo\thf_subdir\tcommit\tgpu\tstep_or_epoch\tprimary_metric\tprimary_val\tsecondary_summary\tstatus\thypothesis",
+                "V3-MOB-000\tasr_mobile\tr\troot\tc\tT4\tstep_0\tmobile_composite_wer_pct\t122.0\tfleurs=115.83;subak=128.17;noisy=131.09;ben10=141.53;cv=155.64\tBASELINE\tbase",
+                "V5-MOB-X\tasr_mobile\tr\troot\tc\tT4\tstep_1000\tmobile_composite_wer_pct\t18.0\tfleurs=19.0;subak=17.0;noisy=31.0;ben10=72.0\tKEEP\tgood",
+                "V5-MOB-Y\tasr_mobile\tr\troot\tc\tT4\tstep_1200\tmobile_composite_wer_pct\t17.5\tfleurs=18.0;subak=17.0;noisy=30.0;ben10=70.0\tDISCARD\tnot keep",
+                "V3-ASR-000\tasr_flagship\tr\troot\tc\tT4\tstep_0\tasr_composite_wer_pct\t94.28\tfleurs=90.23;subak=95.45;noisy=101.37;ben10=91.34;cv=91.34\tBASELINE\tbase",
+                "V3-ASR-BEST\tasr_flagship\tr\troot\tc\tL4\tstep_2400\tasr_composite_wer_pct\t32.79\tfleurs=24.54;subak=21.76;noisy=37.23;ben10=73.31;cv=31.84\tKEEP\tbest",
+                "V4-GER-QWEN06B-01\tasr_ger\tr\troot\tc\tL4\tstep_3500\tger_composite_wer_pct\t6.77\traw=10.55;red_pp=3.78\tKEEP\tger",
+            ]
+        ) + "\n"
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            tsv_path = tmp / "ledger.tsv"
+            tsv_path.write_text(tsv, encoding="utf-8")
+            data = wt.collect(wt.load_rows(tsv_path))
+            mob = data["tracks"]["asr_mobile"]
+            self.assertEqual(mob["baseline"], 122.0)
+            self.assertEqual(mob["best"], 18.0)
+            self.assertEqual(mob["best_exp"], "V5-MOB-X")
+            self.assertEqual(mob["relative_reduction_pct"], 85.2)
+            self.assertEqual(mob["keeps"], 1)
+            self.assertEqual(data["tracks"]["asr_flagship"]["best"], 32.79)
+            self.assertEqual(data["tracks"]["asr_ger"]["best"], 6.77)
+            self.assertAlmostEqual(data["splits"]["fleurs"]["wer_pct"], 19.0)
+            self.assertEqual(data["splits"]["fleurs"]["exp_id"], "V5-MOB-X")
+            self.assertAlmostEqual(data["splits"]["cv"]["wer_pct"], 31.84)
+            self.assertEqual(data["best_4split"][0]["exp_id"], "V5-MOB-X")
+            imp_ids = [e["exp_id"] for e in data["improvements"]]
+            self.assertIn("V5-MOB-X", imp_ids)
+            self.assertIn("V3-ASR-BEST", imp_ids)
+
+            md_path = tmp / "WER_TREND.md"
+            json_path = tmp / "wer_trend.json"
+            self.assertEqual(
+                wt.main(["--tsv", str(tsv_path), "--out-md", str(md_path), "--out-json", str(json_path)]),
+                0,
+            )
+            self.assertIn("V5-MOB-X", md_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                wt.main(["--tsv", str(tsv_path), "--out-md", str(md_path), "--out-json", str(json_path), "--check"]),
+                0,
+            )
+            md_path.write_text(md_path.read_text(encoding="utf-8") + "\nstale\n", encoding="utf-8")
+            self.assertEqual(
+                wt.main(["--tsv", str(tsv_path), "--out-md", str(md_path), "--out-json", str(json_path), "--check"]),
+                1,
+            )
+
+    def test_model_soup_exposes_pseudo_out_rel_and_extra_candidates(self) -> None:
+        soup = load_script_module(REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py", "shobdo_test_soup_wave8")
+        args = soup.build_parser().parse_args(
+            ["--mode", "pseudo", "--out-rel", "pseudo/custom.parquet", "--extra-candidates", "repo::sub"]
+        )
+        self.assertEqual(args.out_rel, "pseudo/custom.parquet")
+        self.assertEqual(args.extra_candidates, "repo::sub")
+
+
 if __name__ == "__main__":
     unittest.main()

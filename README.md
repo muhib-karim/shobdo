@@ -57,6 +57,27 @@
 
 ---
 
+## Shobdo 1000x: Zero-WER Autonomous Frontier
+
+[![WER Trend Board](https://img.shields.io/badge/WER%20Trend-Board-0D664E?style=flat-square)](docs/WER_TREND.md)
+[![Project 1000x](https://img.shields.io/badge/Project-1000x-B8292F?style=flat-square)](docs/PROJECT_1000X.md)
+[![Live Ledger](https://img.shields.io/badge/Karpathy-Ledger-9A6012?style=flat-square)](autoresearch/v3_results.tsv)
+
+**Shobdo 1000x** is the autonomous long-horizon ASR program behind the `feat/shobdo-v3-flagship` branch: two free Colab accounts (5+5 runtime slots), a self-driving experiment DAG, a locked five-split clean-room evaluation suite, and a continuous WER ledger that feeds practical offline exports. Every KEEP automatically refreshes the model cards, HF Space, and the [WER Trend Board](docs/WER_TREND.md).
+
+| Track | Baseline | Current best | Target | Live experiment |
+| :--- | :---: | :---: | :---: | :--- |
+| Mobile dictation (`Whisper-small` full FT) | 122.00% | **16.98%** | <= 12% | `V7-MOB-BEN10-01`, `V7-MOB-1426H-APEX-01`, `V8-MOB-APEX-02` |
+| Flagship (`Whisper-large-v3-turbo`) | 94.28% | **32.79%** | <= 25% | `V7-FLAG-CUDA-FULL-01`, `V8-FLAG-CUDA-FULL-02/03` |
+| ROVER ensemble + KenLM + GER | 36.60% | **26.92%** | <= 22% | `V7-ENS-SUPER-06`, `V8-ENS-SUPER-07` |
+| Qwen3-ASR 1.7B LoRA | 46.31% | **34.29%** | <= 30% | `V8-QWEN3-17B-LORA-03` |
+| W2V-BERT CTC | 56.24% | **39.03%** | <= 34% | CTC warm-start branch |
+| Generative error correction | 6.77% | **6.77%** | <= 5.5% | `ger_qwen3_06b` |
+
+Wave-7/8 push the corpus from **1,426.92h** toward **~2,600h** (YODAS 3.1 Bengali + Vaani-ext, offset-safe append), add **100k consensus pseudo-label self-training**, **multi-leg full fine-tuning** chains, a **clean-dictation mobile specialist**, and a **second-generation ROVER pool**. Full plan and runtime contract: [docs/PROJECT_1000X.md](docs/PROJECT_1000X.md). Machine-readable progress: [results/telemetry/wer_trend.json](results/telemetry/wer_trend.json).
+
+---
+
 ## Shobdo v3.5 Flagship (7-Repo Fleet) & Offline Mobile Dictation
 
 > **বাংলা কণ্ঠস্বর ও অফলাইন ডিক্টেশন:** Shobdo v2.0.0's 12 `<30 MB/shard` ONNX edge engines remain untouched and fully supported below. **Shobdo v3.5** ships a **7-repo open Bangla Voice OS** (`GGML/GGUF`, `CTranslate2`, `ONNX`, `KenLM-5G`, `Doc VLM`, and `24 kHz TTS`) trained on `259,351` clean-room utterances (`575.01h` packed FLAC).

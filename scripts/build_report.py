@@ -892,6 +892,48 @@ def _render_v3_readme_section(repo_root: Path) -> str:
 _V3_README_SECTION = _render_v3_readme_section(REPO_ROOT)
 
 
+def _readme_project_1000x_section(repo_root: Path) -> str:
+    """Render the live Shobdo 1000x frontier block from the Karpathy ledger."""
+    try:
+        from scripts.v3 import build_wer_trend as wt
+
+        data = wt.collect(wt.load_rows(repo_root / "autoresearch" / "v3_results.tsv"))
+        tr = data["tracks"]
+
+        def _pct(track: str, key: str) -> str:
+            val = (tr.get(track) or {}).get(key)
+            return f"{val:.2f}%" if isinstance(val, (int, float)) else "n/a"
+
+        rows = [
+            ["Mobile dictation (`Whisper-small` full FT)", _pct("asr_mobile", "baseline"), f"**{_pct('asr_mobile', 'best')}**", "<= 12%", "`V7-MOB-BEN10-01`, `V7-MOB-1426H-APEX-01`, `V8-MOB-APEX-02`"],
+            ["Flagship (`Whisper-large-v3-turbo`)", _pct("asr_flagship", "baseline"), f"**{_pct('asr_flagship', 'best')}**", "<= 25%", "`V7-FLAG-CUDA-FULL-01`, `V8-FLAG-CUDA-FULL-02/03`"],
+            ["ROVER ensemble + KenLM + GER", _pct("asr_ensemble", "baseline"), f"**{_pct('asr_ensemble', 'best')}**", "<= 22%", "`V7-ENS-SUPER-06`, `V8-ENS-SUPER-07`"],
+            ["Qwen3-ASR 1.7B LoRA", _pct("asr_qwen3", "baseline"), f"**{_pct('asr_qwen3', 'best')}**", "<= 30%", "`V8-QWEN3-17B-LORA-03`"],
+            ["W2V-BERT CTC", _pct("asr_w2vbert", "baseline"), f"**{_pct('asr_w2vbert', 'best')}**", "<= 34%", "CTC warm-start branch"],
+            ["Generative error correction", _pct("asr_ger", "baseline"), f"**{_pct('asr_ger', 'best')}**", "<= 5.5%", "`ger_qwen3_06b`"],
+        ]
+    except Exception:
+        return ""
+    return "\n".join(
+        [
+            "## Shobdo 1000x: Zero-WER Autonomous Frontier",
+            "",
+            "[![WER Trend Board](https://img.shields.io/badge/WER%20Trend-Board-0D664E?style=flat-square)](docs/WER_TREND.md)",
+            "[![Project 1000x](https://img.shields.io/badge/Project-1000x-B8292F?style=flat-square)](docs/PROJECT_1000X.md)",
+            "[![Live Ledger](https://img.shields.io/badge/Karpathy-Ledger-9A6012?style=flat-square)](autoresearch/v3_results.tsv)",
+            "",
+            "**Shobdo 1000x** is the autonomous long-horizon ASR program behind the `feat/shobdo-v3-flagship` branch: two free Colab accounts (5+5 runtime slots), a self-driving experiment DAG, a locked five-split clean-room evaluation suite, and a continuous WER ledger that feeds practical offline exports. Every KEEP automatically refreshes the model cards, HF Space, and the [WER Trend Board](docs/WER_TREND.md).",
+            "",
+            md_table(["Track", "Baseline", "Current best", "Target", "Live experiment"], "lcccl", rows),
+            "",
+            "Wave-7/8 push the corpus from **1,426.92h** toward **~2,600h** (YODAS 3.1 Bengali + Vaani-ext, offset-safe append), add **100k consensus pseudo-label self-training**, **multi-leg full fine-tuning** chains, a **clean-dictation mobile specialist**, and a **second-generation ROVER pool**. Full plan and runtime contract: [docs/PROJECT_1000X.md](docs/PROJECT_1000X.md). Machine-readable progress: [results/telemetry/wer_trend.json](results/telemetry/wer_trend.json).",
+            "",
+            "---",
+            "",
+        ]
+    )
+
+
 def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_root: Path | None = None) -> str:
     root = repo_root or REPO_ROOT
     v, s, reval = metrics.get("voice") or {}, metrics.get("sense") or {}, metrics.get("rambler_eval")
@@ -1054,8 +1096,9 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
     )
 
     v3_section = _render_v3_readme_section(root)
+    project_1000x_section = _readme_project_1000x_section(root)
     lines: list[str] = [
-        _README_HERO, "", v3_section, "",
+        _README_HERO, "", project_1000x_section, v3_section, "",
         _img("docs/charts/bangla_alpona_divider.svg", "Bangladeshi Alpona decorative divider"), "",
         "## Flagship 12-Modality Bangla Edge-AI Lineup", "",
         _img("docs/charts/shobdo_hero_banner.svg", "Shobdo v2.0.0: Clean-Room Apache-2.0 12-Modality Bangla Edge-AI Foundation Platform"), "",

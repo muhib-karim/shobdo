@@ -59,11 +59,13 @@ charts: ## Regenerate all telemetry-driven SVG charts under docs/charts
 report: ## Regenerate modular web/paper reports, README.md, TECHNICAL_REPORT.md, and ledger
 	$(PYTHON) -m scripts.reporting.cli --target all
 	$(PYTHON) scripts/build_report.py
+	$(PYTHON) scripts/v3/build_wer_trend.py
 	$(PYTHON) scripts/autoresearch_ledger.py
 
 ci: test provenance parity test-ts openapi-check hf-check redteam stress ## Run all read-only CI verification gates (mirrors .github/workflows/ci.yml)
 	$(PYTHON) -m scripts.reporting.cli --target all --check
 	$(PYTHON) scripts/build_report.py --check
+	$(PYTHON) scripts/v3/build_wer_trend.py --check
 	$(PYTHON) scripts/autoresearch_ledger.py --check
 	$(PYTHON) -m bench.runner verify
 	$(PYTHON) scripts/verify_packaging.py

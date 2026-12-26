@@ -1,0 +1,115 @@
+# Shobdo 1000x: The Zero-WER Autonomous Frontier
+
+Shobdo 1000x is the long-horizon ASR research program for the `feat/shobdo-v3-flagship`
+branch. It turns the existing Karpathy-style experiment DAG into a self-driving,
+budget-aware fleet that runs on two free Google Colab accounts (10 concurrent
+runtime slots), writes every outcome to the append-only ledger, and converts new
+track bests into practical offline models.
+
+## North star
+
+| Track | Baseline | Current best | Target | Practical artifact |
+| :--- | ---: | ---: | ---: | :--- |
+| Mobile dictation (`Whisper-small` full FT) | 122.00% | **16.98%** | <= 12% | GGUF q4_k/q5_0/q8_0, CTranslate2 INT8, ONNX INT8 |
+| Flagship (`Whisper-large-v3-turbo`) | 94.28% | **32.79%** | <= 25% | HF root + CTranslate2 / GGUF export |
+| ROVER ensemble + KenLM + GER | 36.60% | **26.92%** | <= 22% | N-best / ROVER reference pipeline |
+| Qwen3-ASR 1.7B LoRA | 46.31% | **34.29%** | <= 30% | HF LoRA adapter |
+| W2V-BERT CTC | 56.24% | **39.03%** | <= 34% | CTC ONNX / INT8 path |
+| Generative error correction (GER) | 6.77% | **6.77%** | <= 5.5% | Qwen3-0.6B LoRA rescorer |
+
+All values are read from the Karpathy ledger (`autoresearch/v3_results.tsv`) and
+rendered continuously to [`docs/WER_TREND.md`](WER_TREND.md) and
+[`results/telemetry/wer_trend.json`](../results/telemetry/wer_trend.json). Composite formulas:
+flagship/ensemble use `0.35*FLEURS + 0.35*SUBAK + 0.15*Noisy5dB + 0.15*Ben10`;
+mobile uses `0.50*FLEURS + 0.50*SUBAK`. The WER board also tracks an equal-weight
+4-split mean (FLEURS, SUBAK, Noisy 5 dB, Ben-10) so specialists cannot score well
+while silently regressing hard slices.
+
+## The five multipliers
+
+1. **Corpus scale (1.0x -> ~2,000h -> ~2,600h+).**
+   Wave-6 packed 1,426.92h / 726,804 utterances from 15 permissive sources.
+   Wave-7 appends YODAS 3.1 Bengali shards (shard offset aware, no duplicates),
+   remaining Vaani-ext shards, and finishes at roughly 2,500h. The corpus remains
+   clean-room, leak-guarded, and locked to five fixed evaluation splits.
+2. **Self-training at 100k scale.**
+   Wave-8 introduces `V8-PSEUDO-100K-01`: cross-architecture consensus
+   pseudo-labeling over the unlabeled CommonVoice 22 other split using the
+   flagship Whisper and W2V-BERT CTC teachers, filtered at <= 12% teacher WER.
+   Accepted clips feed mobile noisy-student and flagship LoRA runs through
+   `--pseudo-manifest` with a dedicated parquet path so the legacy 25k artifact
+   stays untouched.
+3. **Long-horizon full fine-tuning.**
+   The fleet now carries multi-leg continuations instead of one-shot runs:
+   `V7-MOB-1426H-APEX-01 -> V8-MOB-APEX-02 -> V8-MOB-ULTIMATE-07` (36k -> 42k
+   -> 50k steps for Whisper-small) and
+   `V7-FLAG-CUDA-FULL-01 -> V8-FLAG-CUDA-FULL-02 -> V8-FLAG-CUDA-FULL-03`
+   (16k -> 32k -> 48k steps for Whisper-large-v3-turbo full FT on CUDA).
+   Each leg is gated on a KEEP, cools the learning rate, runs in 200-minute
+   checkpointed Colab sessions, and resumes from the uploaded state.
+4. **Architecture and specialization portfolio.**
+   Mobile clean-dictation specialist (`V8-MOB-CLEAN-DICTATION-06`), flagship
+   dialect and YODAS LoRA specialists, Qwen3-ASR 1.7B continuation
+   (`V8-QWEN3-17B-LORA-03`), and a second-generation ROVER pool
+   (`V8-ENS-SUPER-07`) that adds V7/V8 Whisper challengers via the new
+   `--extra-candidates` hook.
+5. **Practical delivery loop.**
+   On every new mobile or flagship track best the daemon now automatically
+   (a) promotes a winning challenger subdirectory to the HF root,
+   (b) queues the offline export job (GGUF, CTranslate2 INT8, ONNX INT8),
+   (c) refreshes model cards and the static HF Space, and
+   (d) regenerates the WER board and commits it with the ledger. There is no
+   threshold wait for a full 1.0 FLEURS point before refreshing artifacts.
+
+## Wave-8 experiment DAG
+
+| Experiment | Track | Gate | Tiers | Max hours | Purpose |
+| :--- | :--- | :--- | :--- | ---: | :--- |
+| `V8-PSEUDO-100K-01` | `asr_pseudo` | always queued | L4,G4,A100,T4-HM,T4 | 5.0 | 100k consensus pseudo-labels from CV22 other split |
+| `V8-MOB-PSEUDO-04` | `asr_mobile` | `V8-PSEUDO-100K-01` KEEP | T4-HM,T4,L4 | 4.0 | Noisy-student Whisper-small on 100k pseudo-labels |
+| `V8-FLAG-PSEUDO-05` | `asr_flagship` | `V8-PSEUDO-100K-01` KEEP | T4-HM,T4,L4,G4,A100 | 4.0 | Flagship LoRA r=64 on 100k pseudo-labels |
+| `V8-MOB-APEX-02` | `asr_mobile` | corpus 2500h KEEP and V7 apex done | T4-HM,T4,L4 | 4.0 | Mobile full FT to 42k on ~2,600h |
+| `V8-MOB-CLEAN-DICTATION-06` | `asr_mobile` | corpus 2500h KEEP | T4-HM,T4,L4 | 4.0 | Clean-dictation specialist, low noise augmentation |
+| `V8-MOB-ULTIMATE-07` | `asr_mobile` | `V8-MOB-APEX-02` KEEP | T4-HM,T4,L4 | 4.0 | Final mobile full FT leg to 50k steps |
+| `V8-FLAG-CUDA-FULL-02` | `asr_flagship` | CUDA full KEEP and corpus 2500h KEEP | A100,G4,L4 | 4.0 | Flagship full FT leg 2 to 32k steps |
+| `V8-FLAG-CUDA-FULL-03` | `asr_flagship` | `V8-FLAG-CUDA-FULL-02` KEEP | A100,G4,L4 | 4.0 | Flagship full FT leg 3 to 48k steps |
+| `V8-QWEN3-17B-LORA-03` | `asr_qwen3` | always queued | H100,A100,G4,L4 | 4.0 | Qwen3-ASR 1.7B continuation on expanded corpus |
+| `V8-ENS-SUPER-07` | `asr_ensemble` | V7 ensemble done and a V7/V8 KEEP exists | L4,G4,A100,T4-HM | 4.5 | Second-generation ROVER + KenLM + GER pool |
+
+## Runtime contract
+
+- Daemon: `scripts/v3/autoresearch_v3.py --adopt-active --max-experiments 9999`.
+- Account caps: `SHOBDO_MAX_CONCURRENT_VMS=10`, `SHOBDO_MAX_PER_ACCOUNT=5`.
+- Credit guard: `SHOBDO_MIN_CU_RESERVE=90`, `SHOBDO_LOW_CU_ALERT=150`.
+- Lanes: GPU (T4/L4/A100/G4), TPU (V5E1/V6E1) and CPU (corpus, KenLM, exports).
+- No foreign Colab sessions are touched; adoption uses only `shobdo-*` sessions.
+- Every proposal carries explicit `tiers`, `max_hours`, `local_dir`, and a
+  `hypothesis`; every completed run appends one sanitized ledger row.
+
+## Monitoring
+
+```bash
+tail -f /tmp/shobdo-fleet/v3/autoresearch_v3_daemon.log
+colab accounts
+python3 scripts/v3/autoresearch_v3.py --status
+python3 scripts/v3/build_wer_trend.py --check
+```
+
+Live artifacts:
+
+- [WER Trend Board](WER_TREND.md)
+- [Karpathy Ledger](../autoresearch/v3_results.tsv)
+- [Experiment Graph](../autoresearch/v3_graph.json)
+- [Mobile model](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile)
+- [Flagship model](https://huggingface.co/muhib-karim/shobdo-v3-asr)
+- [Interactive HF Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio)
+
+## Non-negotiables
+
+- Zero evaluation leakage: the five eval parquet shards are reused verbatim on
+  every corpus append; held-out normalized text is excluded from pseudo-labels.
+- Clean-room provenance: only permissive Apache-2.0 / CC-BY-4.0 / MIT sources.
+- Reproducibility: every experiment stores its full argument list; seeds are
+  fixed; model cards and ledger rows carry exact step, GPU, and metrics.
+- Long-running honesty: a run is KEEP only when it beats the track's recorded
+  best composite WER; crashes and regressions remain in the ledger.

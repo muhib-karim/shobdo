@@ -1810,6 +1810,14 @@ def _sync_space_best_effort() -> None:
 
 def _refresh_report_best_effort() -> None:
     try:
+        res_trend = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "v3" / "build_wer_trend.py")],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
         res = subprocess.run(
             [sys.executable, str(REPO_ROOT / "scripts" / "build_report.py")],
             cwd=str(REPO_ROOT),
@@ -1826,7 +1834,11 @@ def _refresh_report_best_effort() -> None:
             timeout=120,
             check=False,
         )
-        print(f"[autoresearch-v3] build_report rc={res.returncode} charts rc={res2.returncode}", flush=True)
+        print(
+            f"[autoresearch-v3] wer_trend rc={res_trend.returncode} "
+            f"build_report rc={res.returncode} charts rc={res2.returncode}",
+            flush=True,
+        )
     except Exception as exc:
         print(f"[autoresearch-v3] build_report warning: {exc}", flush=True)
 
@@ -1871,7 +1883,12 @@ def _sync_git_best_effort(exp_id: str) -> None:
             print("[autoresearch-v3] Skipping git sync: staged index is non-empty", flush=True)
             return
 
-        targets = ["autoresearch/v3_results.tsv", "docs/SHOBDO_V3_ROADMAP.md"]
+        targets = [
+            "autoresearch/v3_results.tsv",
+            "docs/SHOBDO_V3_ROADMAP.md",
+            "docs/WER_TREND.md",
+            "results/telemetry/wer_trend.json",
+        ]
         for extra_p in (
             "README.md",
             "docs/TECHNICAL_REPORT.md",
@@ -2113,6 +2130,7 @@ def _queue_priority_key(spec: dict[str, Any]) -> int:
         "V6-GER-HARVEST-",
         "V6-GER-REAL-",
         "V7-",
+        "V8-",
     )):
         return 0
     if eid.startswith((
@@ -2652,18 +2670,18 @@ def main(argv: list[str] | None = None) -> int:
                 if _is_export_spec(spec) and outcome["status"] == "KEEP":
                     kind_k = "mobile" if "mobile" in spec["hf_repo"] else "flagship"
                     export_state[kind_k]["done"] = True
-                elif track == "asr_mobile" and fl_wer is not None and outcome["status"] == "KEEP":
-                    prev_w = export_state["mobile"]["last_wer"]
-                    if (not export_state["mobile"]["done"]) or prev_w is None or (prev_w - fl_wer) >= 1.0:
-                        if not any(q.get("exp_id") == "V3-EXP-MOB" for q in queue) and "V3-EXP-MOB" not in active_jobs:
+                elif track == "asr_mobile" and outcome["status"] == "KEEP":
+                    # Every genuine new mobile track best refreshes the
+                    # shipped offline artifacts for practical use.
+                    if not any(q.get("exp_id") == "V3-EXP-MOB" for q in queue) and "V3-EXP-MOB" not in active_jobs:
+                        if fl_wer is not None:
                             export_state["mobile"]["last_wer"] = fl_wer
-                            queue.insert(0, _make_export_job("mobile"))
-                elif track in ("asr_flagship", "asr_dialects") and fl_wer is not None and outcome["status"] == "KEEP":
-                    prev_w = export_state["flagship"]["last_wer"]
-                    if (not export_state["flagship"]["done"]) or prev_w is None or (prev_w - fl_wer) >= 1.0:
-                        if not any(q.get("exp_id") == "V3-EXP-FLAG" for q in queue) and "V3-EXP-FLAG" not in active_jobs:
+                        queue.insert(0, _make_export_job("mobile"))
+                elif track in ("asr_flagship", "asr_dialects") and outcome["status"] == "KEEP":
+                    if not any(q.get("exp_id") == "V3-EXP-FLAG" for q in queue) and "V3-EXP-FLAG" not in active_jobs:
+                        if fl_wer is not None:
                             export_state["flagship"]["last_wer"] = fl_wer
-                            queue.insert(0, _make_export_job("flagship"))
+                        queue.insert(0, _make_export_job("flagship"))
 
                 if outcome["status"] == "KEEP":
                     _sync_cards_best_effort()

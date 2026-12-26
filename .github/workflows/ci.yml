@@ -52,6 +52,8 @@ jobs:
         run: python3 -m scripts.reporting.cli --target all --check
       - name: Verify README.md and TECHNICAL_REPORT.md metric sync
         run: python3 scripts/build_report.py --check
+      - name: Verify Shobdo 1000x WER trend board sync
+        run: python3 scripts/v3/build_wer_trend.py --check
       - name: Verify Karpathy AutoResearch ledger sync
         run: python3 scripts/autoresearch_ledger.py --check
       - name: Verify Shobdo-Bench v1.0 SHA-256 lockfile

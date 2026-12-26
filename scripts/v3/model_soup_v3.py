@@ -605,7 +605,7 @@ def _run_pseudo(args, hf_tok: str | None) -> int:
             _hf_call_retry(
                 api.upload_file,
                 path_or_fileobj=str(pq_path),
-                path_in_repo="pseudo/consensus_v1.parquet",
+                path_in_repo=str(args.out_rel or "pseudo/consensus_v1.parquet").lstrip("/"),
                 repo_id=args.corpus_repo,
                 repo_type="dataset",
                 commit_message=f"Upload {len(clean_rows)} consensus pseudo-labels",
@@ -929,6 +929,16 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
         ("medium_full_v7", "muhib-karim/shobdo-v3-asr", "challengers/asr_v7_medium_full", "openai/whisper-medium", 1.25),
         ("mobile_small", "muhib-karim/shobdo-v3-asr-mobile", "", "openai/whisper-small", 0.9),
     ]
+    # Explicit extra challengers let later waves add newly trained specialists
+    # to the ROVER pool without editing the hardcoded core list.
+    existing_pairs = {(repo_id, sub) for _, repo_id, sub, _, _ in whisper_candidates}
+    for repo_id, sub in parse_candidate_spec(getattr(args, "extra_candidates", "") or ""):
+        if (repo_id, sub) in existing_pairs:
+            continue
+        existing_pairs.add((repo_id, sub))
+        stem = sub.split("/")[-1] if sub else repo_id.split("/")[-1]
+        name = "extra_" + re.sub(r"[^a-zA-Z0-9_]+", "_", stem).strip("_")[:24]
+        whisper_candidates.append((name, repo_id, sub, args.base_model, 1.2))
     ens_bs = _vram_eval_batch_size(device)
     vram_gb = (torch.cuda.get_device_properties(0).total_memory / 1e9) if (device == "cuda" and torch.cuda.is_available()) else 0.0
     for sname, repo_id, sub, base_m, wt in whisper_candidates:
@@ -1580,6 +1590,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mode", choices=("soup", "pseudo", "ensemble-eval", "harvest-ger"), required=True)
     p.add_argument("--base-model", default="openai/whisper-large-v3-turbo")
     p.add_argument("--candidates", default="muhib-karim/shobdo-v3-asr::,muhib-karim/shobdo-v3-asr::challengers/asr_v4_dialect,muhib-karim/shobdo-v3-asr::challengers/asr_v5_dialect_telecom")
+    p.add_argument("--extra-candidates", default="", help="Comma-separated repo[::subdir] extra Whisper candidates for ensemble-eval.")
+    p.add_argument("--out-rel", default="pseudo/consensus_v1.parquet", help="Relative upload path for pseudo-label parquet.")
     p.add_argument("--out-repo", default="muhib-karim/shobdo-v3-asr")
     p.add_argument("--out-subdir", default="challengers/asr_v6_soup")
     p.add_argument("--corpus-repo", default="muhib-karim/shobdo-v3-asr-corpus")
