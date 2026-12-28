@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="182" height="20" viewBox="0 0 182 20" role="img" aria-label="Shobdo-Bench v5.0: 18 Axes">
+  <title>Shobdo-Bench v5.0: 18 Axes</title>
+  <rect width="182" height="20" rx="4" fill="#0F766E"/>
+  <rect width="124" height="20" rx="4" fill="#0B192E"/><path d="M124 0h6v20h-6z" fill="#0F766E"/>
+  <g text-anchor="middle" dominant-baseline="central" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11" font-weight="700" letter-spacing="0">
+    <text x="62.0" y="10" fill="#FFFFFF">Shobdo-Bench v5.0</text>
+    <text x="153.0" y="10" fill="#FFFFFF">18 Axes</text>
+  </g>
+</svg>
