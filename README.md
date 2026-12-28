@@ -6,24 +6,24 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/muhib-karim/shobdo/releases"><img src="https://img.shields.io/badge/Version-2.0.0-0E6B50?style=for-the-badge" alt="Version 2.0.0" /></a>
-  <a href="#flagship-12-modality-bangla-edge-ai-lineup"><img src="https://img.shields.io/badge/12%20Offline%20Modalities-Voice%20%C2%B7%20Sense%20%C2%B7%20Ear%20%C2%B7%20Read%20%C2%B7%20Pulse%20%C2%B7%20Embed%20%C2%B7%20Guard%20%C2%B7%20Clear%20%C2%B7%20Echo%20%C2%B7%20Bridge%20%C2%B7%20Vibe%20%C2%B7%20Rank-0B132B?style=for-the-badge" alt="12 Offline Modalities" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-C81D25?style=for-the-badge" alt="License Apache-2.0" /></a>
-  <a href="#visual-showcase"><img src="https://img.shields.io/badge/%3C30%20MB%2FShard-Universal%20Edge-9A5B13?style=for-the-badge" alt="<30 MB/Shard Universal Edge" /></a>
-  <a href="#12-modality-visual-frontier-gallery"><img src="https://img.shields.io/badge/44%20Live%20Charts-Telemetry%20Synced-1D4ED8?style=for-the-badge" alt="44 Live Telemetry Charts" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/releases"><img src="docs/badge-version.svg" alt="Version 2.0.0" /></a>
+  <a href="#flagship-12-modality-bangla-edge-ai-lineup"><img src="docs/badge-12-offline-modalities.svg" alt="12 Offline Modalities" /></a>
+  <a href="LICENSE"><img src="docs/badge-license.svg" alt="License Apache-2.0" /></a>
+  <a href="#visual-showcase"><img src="docs/badge-30-mb-shard.svg" alt="<30 MB/Shard Universal Edge" /></a>
+  <a href="#12-modality-visual-frontier-gallery"><img src="docs/badge-44-live-charts.svg" alt="44 Live Telemetry Charts" /></a>
 <br/>
-  <a href="docs/ARCHITECTURE_DEEP_DIVE.md"><img src="https://img.shields.io/badge/0%20ConvInteger-WASM%20%C2%B7%20WebGPU%20%C2%B7%20NNAPI-1D4ED8?style=flat-square" alt="0 ConvInteger" /></a>
-  <a href="https://muhib-karim.github.io/shobdo/"><img src="https://img.shields.io/badge/0%20Server%20Calls-100%25%20On--Device-0E6B50?style=flat-square" alt="0 Server Calls" /></a>
-  <a href="docs/SHOBDO_BENCH.md"><img src="https://img.shields.io/badge/Shobdo--Bench%20v5.0-18%20Axes-0F766E?style=flat-square" alt="18-Axis Shobdo-Bench v5.0" /></a>
-  <a href="docs/openapi.v1.json"><img src="https://img.shields.io/badge/13--Tool%20MCP%20%2B%20OpenAI%20API-Local%20HTTP-7C3AED?style=flat-square" alt="13-Tool MCP + OpenAI API" /></a>
-  <a href="#quickstart"><img src="https://img.shields.io/badge/SDKs-Python%20%C2%B7%20JS%2FWASM%20%C2%B7%20Android-334155?style=flat-square" alt="Python · JS/WASM · Android" /></a>
-  <a href="https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Passing" /></a>
-  <a href="https://github.com/muhib-karim/shobdo/releases/latest"><img src="https://img.shields.io/github/v/release/muhib-karim/shobdo?style=for-the-badge&color=F6B13E&label=Release" alt="Latest Release" /></a>
-  <a href="https://github.com/muhib-karim/shobdo/releases"><img src="https://img.shields.io/github/downloads/muhib-karim/shobdo/total?style=for-the-badge&color=22C55E&label=Total%20Downloads" alt="Total Downloads" /></a>
-  <a href="https://github.com/muhib-karim/shobdo/stargazers"><img src="https://img.shields.io/github/stars/muhib-karim/shobdo?style=for-the-badge&color=FBBF24&label=Stars" alt="GitHub Stars" /></a>
-  <a href="https://github.com/muhib-karim/shobdo/network/members"><img src="https://img.shields.io/github/forks/muhib-karim/shobdo?style=for-the-badge&color=38BDF8&label=Forks" alt="GitHub Forks" /></a>
-  <a href="https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI" /></a>
-  <a href="https://buymeacoffee.com/muhib.karim"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=071222&labelColor=0B192E" alt="Buy Me a Coffee" /></a>
+  <a href="docs/ARCHITECTURE_DEEP_DIVE.md"><img src="docs/badge-0-convinteger.svg" alt="0 ConvInteger" /></a>
+  <a href="https://muhib-karim.github.io/shobdo/"><img src="docs/badge-0-server-calls.svg" alt="0 Server Calls" /></a>
+  <a href="docs/SHOBDO_BENCH.md"><img src="docs/badge-shobdo-bench-v5-0.svg" alt="18-Axis Shobdo-Bench v5.0" /></a>
+  <a href="docs/openapi.v1.json"><img src="docs/badge-13-tool-mcp-openai-api.svg" alt="13-Tool MCP + OpenAI API" /></a>
+  <a href="#quickstart"><img src="docs/badge-sdks.svg" alt="Python · JS/WASM · Android" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"><img src="docs/badge-ci.svg" alt="CI Passing" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/releases/latest"><img src="docs/badge-release.svg" alt="Latest Release" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/releases"><img src="docs/badge-total-downloads.svg" alt="Total Downloads" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/stargazers"><img src="docs/badge-stars.svg" alt="GitHub Stars" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/network/members"><img src="docs/badge-forks.svg" alt="GitHub Forks" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"><img src="docs/badge-ci-big.svg" alt="CI" /></a>
+  <a href="https://buymeacoffee.com/muhib.karim"><img src="docs/badge-buy-me-a-coffee.svg" alt="Buy Me a Coffee" /></a>
 </p>
 
 <p align="center">

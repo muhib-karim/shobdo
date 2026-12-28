@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="275" height="28" viewBox="0 0 275 28" role="img" aria-label="44 Live Charts: Telemetry Synced">
+  <title>44 Live Charts: Telemetry Synced</title>
+  <rect width="275" height="28" rx="4" fill="#1D4ED8"/>
+  <rect width="130" height="28" rx="4" fill="#0B192E"/><path d="M130 0h6v28h-6z" fill="#1D4ED8"/>
+  <g text-anchor="middle" dominant-baseline="central" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.6">
+    <text x="65.0" y="14" fill="#FFFFFF">44 LIVE CHARTS</text>
+    <text x="202.5" y="14" fill="#FFFFFF">TELEMETRY SYNCED</text>
+  </g>
+</svg>
