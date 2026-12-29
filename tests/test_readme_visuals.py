@@ -29,7 +29,7 @@ class TestReadmeVisualsAndDocs(unittest.TestCase):
     def test_readme_embeds_hero_banner_artistic_svgs_and_doc_hubs(self) -> None:
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
         self.assertTrue(EM_DASH not in readme and _PLACEHOLDER_RE.search(readme) is None)
-        for tok in ('<p align="center">', "docs/charts/shobdo_hero_banner.svg", "img.shields.io/badge/", "shobdo doctor",
+        for tok in ('<p align="center">', "docs/charts/shobdo_hero_banner.svg", "docs/badge-total-downloads.svg", "docs/badge-version.svg", "shobdo doctor",
                     *REQUIRED_ARTISTIC_SVGS, *REQUIRED_SHOWCASE_AND_CALIBRATION_SVGS, *REQUIRED_DEEP_CHARTS,
                     "docs/SHOWCASE_OUTPUTS.md", "docs/RESEARCH_ATLAS.md", "docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md",
                     "docs/ARCHITECTURE_DEEP_DIVE.md", "docs/REPRODUCIBILITY.md", "docs/TECHNICAL_REPORT.md",
