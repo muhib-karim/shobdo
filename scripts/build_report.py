@@ -535,25 +535,25 @@ def _load_autoresearch_summary(repo_root: Path) -> tuple[list, dict]:
 
 
 _BADGES_ROW_1 = "\n".join(f'  <a href="{h}"><img src="{u}" alt="{a}" /></a>' for a, u, h in (
-    ("Version 2.0.0", "https://img.shields.io/badge/Version-2.0.0-0E6B50?style=for-the-badge", "https://github.com/muhib-karim/shobdo/releases"),
-    ("12 Offline Modalities", "https://img.shields.io/badge/12%20Offline%20Modalities-Voice%20%C2%B7%20Sense%20%C2%B7%20Ear%20%C2%B7%20Read%20%C2%B7%20Pulse%20%C2%B7%20Embed%20%C2%B7%20Guard%20%C2%B7%20Clear%20%C2%B7%20Echo%20%C2%B7%20Bridge%20%C2%B7%20Vibe%20%C2%B7%20Rank-0B132B?style=for-the-badge", "#flagship-12-modality-bangla-edge-ai-lineup"),
-    ("License Apache-2.0", "https://img.shields.io/badge/License-Apache--2.0-C81D25?style=for-the-badge", "LICENSE"),
-    ("<30 MB/Shard Universal Edge", "https://img.shields.io/badge/%3C30%20MB%2FShard-Universal%20Edge-9A5B13?style=for-the-badge", "#visual-showcase"),
-    ("44 Live Telemetry Charts", "https://img.shields.io/badge/44%20Live%20Charts-Telemetry%20Synced-1D4ED8?style=for-the-badge", "#12-modality-visual-frontier-gallery"),
+    ("Version 2.0.0", "docs/badge-version.svg", "https://github.com/muhib-karim/shobdo/releases"),
+    ("12 Offline Modalities", "docs/badge-12-offline-modalities.svg", "#flagship-12-modality-bangla-edge-ai-lineup"),
+    ("License Apache-2.0", "docs/badge-license.svg", "LICENSE"),
+    ("<30 MB/Shard Universal Edge", "docs/badge-30-mb-shard.svg", "#visual-showcase"),
+    ("44 Live Telemetry Charts", "docs/badge-44-live-charts.svg", "#12-modality-visual-frontier-gallery"),
 ))
 _BADGES_ROW_2 = "\n".join(f'  <a href="{h}"><img src="{u}" alt="{a}" /></a>' for a, u, h in (
-    ("0 ConvInteger", "https://img.shields.io/badge/0%20ConvInteger-WASM%20%C2%B7%20WebGPU%20%C2%B7%20NNAPI-1D4ED8?style=flat-square", "docs/ARCHITECTURE_DEEP_DIVE.md"),
-    ("0 Server Calls", "https://img.shields.io/badge/0%20Server%20Calls-100%25%20On--Device-0E6B50?style=flat-square", "https://muhib-karim.github.io/shobdo/"),
-    ("18-Axis Shobdo-Bench v5.0", "https://img.shields.io/badge/Shobdo--Bench%20v5.0-18%20Axes-0F766E?style=flat-square", "docs/SHOBDO_BENCH.md"),
-    ("13-Tool MCP + OpenAI API", "https://img.shields.io/badge/13--Tool%20MCP%20%2B%20OpenAI%20API-Local%20HTTP-7C3AED?style=flat-square", "docs/openapi.v1.json"),
-    ("Python · JS/WASM · Android", "https://img.shields.io/badge/SDKs-Python%20%C2%B7%20JS%2FWASM%20%C2%B7%20Android-334155?style=flat-square", "#quickstart"),
-    ("CI Passing", "https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=flat-square&label=CI", "https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"),
-    ("Latest Release", "https://img.shields.io/github/v/release/muhib-karim/shobdo?style=for-the-badge&color=F6B13E&label=Release", "https://github.com/muhib-karim/shobdo/releases/latest"),
-    ("Total Downloads", "https://img.shields.io/github/downloads/muhib-karim/shobdo/total?style=for-the-badge&color=22C55E&label=Total%20Downloads", "https://github.com/muhib-karim/shobdo/releases"),
-    ("GitHub Stars", "https://img.shields.io/github/stars/muhib-karim/shobdo?style=for-the-badge&color=FBBF24&label=Stars", "https://github.com/muhib-karim/shobdo/stargazers"),
-    ("GitHub Forks", "https://img.shields.io/github/forks/muhib-karim/shobdo?style=for-the-badge&color=38BDF8&label=Forks", "https://github.com/muhib-karim/shobdo/network/members"),
-    ("CI", "https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=for-the-badge&label=CI", "https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"),
-    ("Buy Me a Coffee", "https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=071222&labelColor=0B192E", "https://buymeacoffee.com/muhib.karim"),
+    ("0 ConvInteger", "docs/badge-0-convinteger.svg", "docs/ARCHITECTURE_DEEP_DIVE.md"),
+    ("0 Server Calls", "docs/badge-0-server-calls.svg", "https://muhib-karim.github.io/shobdo/"),
+    ("18-Axis Shobdo-Bench v5.0", "docs/badge-shobdo-bench-v5-0.svg", "docs/SHOBDO_BENCH.md"),
+    ("13-Tool MCP + OpenAI API", "docs/badge-13-tool-mcp-openai-api.svg", "docs/openapi.v1.json"),
+    ("Python · JS/WASM · Android", "docs/badge-sdks.svg", "#quickstart"),
+    ("CI Passing", "docs/badge-ci.svg", "https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"),
+    ("Latest Release", "docs/badge-release.svg", "https://github.com/muhib-karim/shobdo/releases/latest"),
+    ("Total Downloads", "docs/badge-total-downloads.svg", "https://github.com/muhib-karim/shobdo/releases"),
+    ("GitHub Stars", "docs/badge-stars.svg", "https://github.com/muhib-karim/shobdo/stargazers"),
+    ("GitHub Forks", "docs/badge-forks.svg", "https://github.com/muhib-karim/shobdo/network/members"),
+    ("CI", "docs/badge-ci-big.svg", "https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"),
+    ("Buy Me a Coffee", "docs/badge-buy-me-a-coffee.svg", "https://buymeacoffee.com/muhib.karim"),
 ))
 _NAV_PILLS = (
     '  <a href="https://muhib-karim.github.io/shobdo/"><strong>Interactive Studio</strong></a> &nbsp;&middot;&nbsp;\n'
