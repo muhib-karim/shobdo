@@ -19,7 +19,7 @@
   <a href="#quickstart"><img src="docs/badge-sdks.svg" alt="Python · JS/WASM · Android" /></a>
   <a href="https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"><img src="docs/badge-ci.svg" alt="CI Passing" /></a>
   <a href="https://github.com/muhib-karim/shobdo/releases/latest"><img src="docs/badge-release.svg" alt="Latest Release" /></a>
-  <a href="https://github.com/muhib-karim/shobdo/releases"><img src="docs/badge-total-downloads.svg" alt="Total Downloads" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/releases"><img src="https://badge-service.ai-dev-2024.workers.dev/muhib-karim/shobdo.svg" alt="Total Downloads" /></a>
   <a href="https://github.com/muhib-karim/shobdo/stargazers"><img src="docs/badge-stars.svg" alt="GitHub Stars" /></a>
   <a href="https://github.com/muhib-karim/shobdo/network/members"><img src="docs/badge-forks.svg" alt="GitHub Forks" /></a>
   <a href="https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"><img src="docs/badge-ci-big.svg" alt="CI" /></a>
