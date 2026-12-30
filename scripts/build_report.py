@@ -549,7 +549,7 @@ _BADGES_ROW_2 = "\n".join(f'  <a href="{h}"><img src="{u}" alt="{a}" /></a>' for
     ("Python · JS/WASM · Android", "docs/badge-sdks.svg", "#quickstart"),
     ("CI Passing", "docs/badge-ci.svg", "https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"),
     ("Latest Release", "docs/badge-release.svg", "https://github.com/muhib-karim/shobdo/releases/latest"),
-    ("Total Downloads", "docs/badge-total-downloads.svg", "https://github.com/muhib-karim/shobdo/releases"),
+    ("Total Downloads", "https://badge-service.ai-dev-2024.workers.dev/muhib-karim/shobdo.svg", "https://github.com/muhib-karim/shobdo/releases"),
     ("GitHub Stars", "docs/badge-stars.svg", "https://github.com/muhib-karim/shobdo/stargazers"),
     ("GitHub Forks", "docs/badge-forks.svg", "https://github.com/muhib-karim/shobdo/network/members"),
     ("CI", "docs/badge-ci-big.svg", "https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"),
